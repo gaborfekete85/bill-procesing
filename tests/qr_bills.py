@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pymupdf
-from qrbill import QRBill
+from qrbill import QRBill  # type: ignore[import-untyped]
 
 QRR: dict[str, Any] = {
     "account": "CH4431999123000889012",

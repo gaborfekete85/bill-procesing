@@ -80,5 +80,6 @@ def test_graph_loads_extracts_and_saves_one_bill(
 ) -> None:
     assert process_email(SAMPLE_EML, extractor, repository) == stored(SAMPLE_BILL)
     assert repository.bills == [stored(SAMPLE_BILL)]
+    assert extractor.asked == [set(type(SAMPLE_BILL).model_fields)]
     [sent] = extractor.texts
     assert "Amount due: CHF 184.35" in sent
