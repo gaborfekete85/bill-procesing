@@ -1,18 +1,35 @@
-# 23: Route by confidence: auto-accept with guardrails
+# ✨ [feature] routing: auto-accept confident bills with guardrails
 
-**What to build:** Bills that meet strict criteria skip review and go straight to payables: a valid QR code, or every critical field grounded, validated, above a confidence threshold and matching the vendor's known IBAN. The threshold comes from calibration data in the eval report. Above a configured amount, a second approver is required. One switch turns auto-accept off everywhere.
+## Problem
+Every bill needs a manual review, even when it has a valid QR code from a known vendor.
 
-**Concept:** Calibration and confidence routing, the trade-off between straight-through rate and risk, the four-eyes principle, and a kill switch.
+## Context
+- **Where:** A routing node, payables, configuration
+- **Who:** Gabor, who receives the bills and approves payments
+- **Design doc:** `docs/` (BillFlow architecture and best practices)
 
-**Blocked by:** 19 (Score the pipeline against a golden set), 22 (Evidence-first review and audit log)
+## Fix
+Auto-accept bills that meet strict, calibrated criteria; require a second approver above a set amount; add a global kill switch.
 
-**Status:** ready-for-agent
+## Details
+Bills that meet strict criteria skip review and go straight to payables: a valid QR code, or every critical field grounded, validated, above a confidence threshold and matching the vendor's known IBAN. The threshold comes from calibration data in the eval report. Above a configured amount, a second approver is required. One switch turns auto-accept off everywhere.
 
+## Concept
+Calibration and confidence routing, the trade-off between straight-through rate and risk, the four-eyes principle, and a kill switch.
+
+## Acceptance Criteria
 - [ ] The eval report shows accuracy per confidence bucket, and the threshold is set from it
 - [ ] Auto-accepted bills show which criteria they met
 - [ ] Bills above the configured amount need a second approver
 - [ ] The kill switch sends every bill to review immediately
 - [ ] Straight-through rate is exported as a metric
+
+## Risk
+🔴 **High** · Decides which bills skip human review.
+
+## Blocked by
+- #19 — builds on: Score the pipeline against a golden set
+- #22 — builds on: Evidence-first review and audit log
 
 ## How to test and validate
 
@@ -27,3 +44,5 @@
 3. Process a bill above the configured amount: it needs a second approver
 4. Turn on the kill switch: the next bill goes to review
 5. Check the straight-through rate in Grafana
+
+<!-- billflow-ticket: 23 · labels: feature,money -->
