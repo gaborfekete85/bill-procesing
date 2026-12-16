@@ -43,9 +43,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Stored bill {bill.invoice_number} from {bill.vendor}")
     elif args.command == "bills":
         for bill in open_repository().list_bills():
-            print(
-                f"{bill.vendor} | {bill.amount} {bill.currency} | due {bill.due_date} | {bill.iban}"
-            )
+            line = f"{bill.vendor} | {bill.amount} {bill.currency} | due {bill.due_date}"
+            line += f" | {bill.iban}"
+            from_qr = [name for name in type(bill).model_fields if bill.sources.get(name) == "qr"]
+            if from_qr:
+                line += f" | ref {bill.payment_reference} | creditor {bill.creditor}"
+                line += f" | from qr: {', '.join(from_qr)}"
+            print(line)
     else:
         parser.print_help()
     return 0

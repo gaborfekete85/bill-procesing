@@ -1,8 +1,7 @@
-"""The hosted-model adapter: Claude fills the Bill schema through structured output."""
+"""The hosted-model adapter: Claude fills the requested schema through structured output."""
 
 import anthropic
-
-from billflow.extraction.schema import Bill
+from pydantic import BaseModel
 
 MODEL = "claude-opus-5-5"
 PROMPT = (
@@ -15,13 +14,13 @@ class AnthropicExtractor:
     def __init__(self, client: anthropic.Anthropic) -> None:
         self._client = client
 
-    def extract(self, text: str) -> Bill:
+    def extract[T: BaseModel](self, text: str, schema: type[T]) -> T:
         response = self._client.messages.parse(
             model=MODEL,
             max_tokens=16000,
             system=PROMPT,
             messages=[{"role": "user", "content": text}],
-            output_format=Bill,
+            output_format=schema,
         )
         if response.parsed_output is None:
             raise RuntimeError(f"no bill in the model output (stop: {response.stop_reason})")

@@ -2,8 +2,10 @@
 
 from typing import Protocol
 
-from billflow.extraction.schema import Bill
+from pydantic import BaseModel
 
 
 class Extractor(Protocol):
-    def extract(self, text: str) -> Bill: ...
+    def extract[T: BaseModel](self, text: str, schema: type[T]) -> T:
+        """Fill the fields of `schema` from the text."""
+        ...
