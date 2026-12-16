@@ -10,16 +10,16 @@ _logger = logging.getLogger("billflow")
 
 _SENSITIVE = re.compile(
     r"(?P<email>[^\s@<>\",;:()\[\]]+@[\w-]+(?:\.[\w-]+)*)"
-    # An IBAN, written together or in groups of four.
-    r"|(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}(?:[ .-]?[A-Za-z0-9]{4}){2,7}(?:[ .-]?[A-Za-z0-9]{1,3})?"
-    r"(?![A-Za-z0-9])"
+    # An IBAN, written together or in groups of four with any spacing between them.
+    r"|(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}"
+    r"(?:[\s.-]{0,3}[A-Za-z0-9]{4}){2,7}(?:[\s.-]{0,3}[A-Za-z0-9]{1,3})?(?![A-Za-z0-9])"
 )
 
 
 def _mask(match: re.Match[str]) -> str:
     if email := match["email"]:
         return f"email:{hashlib.sha256(email.lower().encode()).hexdigest()[:12]}"
-    return "****" + re.sub(r"[ .-]", "", match[0])[-4:]
+    return "****" + re.sub(r"[\s.-]", "", match[0])[-4:]
 
 
 def _redacted(value: object) -> object:
