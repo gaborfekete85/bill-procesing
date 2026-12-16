@@ -7,6 +7,7 @@ from pathlib import Path
 from billflow.extraction.schema import Bill, StoredBill
 from billflow.logs import event
 from billflow.storage.db import BillRepository
+from billflow.telemetry import span
 
 COLUMNS = (*Bill.model_fields, "creditor")
 
@@ -21,6 +22,7 @@ def _cell(value: object) -> str:
     return text
 
 
+@span("payables.export")
 def export_payables(repository: BillRepository, directory: Path) -> tuple[Path, int] | None:
     """The new file and how many bills it holds, or None when there was nothing to export."""
     path = directory / f"payables-{datetime.now():%Y%m%d-%H%M%S-%f}.csv"

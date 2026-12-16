@@ -16,6 +16,7 @@ from billflow.extraction.extractor import Extractor
 from billflow.extraction.schema import Bill, Classification, Message, Source, StoredBill
 from billflow.logs import event
 from billflow.storage.db import BillRepository
+from billflow.telemetry import span
 
 
 class State(TypedDict, total=False):
@@ -43,7 +44,8 @@ def step[Node: Callable[..., State]](node: Node) -> Node:
             event("node.failed", logging.ERROR, **ids, error=type(error).__name__)
             raise
 
-    return cast(Node, logged)  # the graph reads each node's own signature
+    traced = span(f"node.{node.__name__}")(logged)  # its log lines are inside the span
+    return cast(Node, traced)  # the graph reads each node's own signature
 
 
 @step

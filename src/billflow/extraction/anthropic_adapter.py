@@ -1,7 +1,10 @@
 """The hosted-model adapter: Claude fills the requested schema through structured output."""
 
 import anthropic
+from opentelemetry.trace import SpanKind
 from pydantic import BaseModel
+
+from billflow.telemetry import semconv, span
 
 MODEL = "claude-opus-5-5"
 PROMPT = (
@@ -26,15 +29,30 @@ class AnthropicExtractor:
         self._prompt = prompt
 
     def extract[T: BaseModel](self, text: str, schema: type[T]) -> T:
-        response = self._client.messages.parse(
-            model=self._model,
-            max_tokens=16000,
-            system=self._prompt,
-            messages=[{"role": "user", "content": text}],
-            output_format=schema,
-        )
-        if response.parsed_output is None:
+        request = {
+            semconv.OPERATION_NAME: "chat",
+            semconv.PROVIDER_NAME: "anthropic",
+            semconv.REQUEST_MODEL: self._model,
+        }
+        # No prompt or completion goes on the span: both quote the bill.
+        with span(f"chat {self._model}", SpanKind.CLIENT, request) as call:
+            # Not messages.parse: it raises on a rejected completion and drops the token counts.
+            response = self._client.messages.create(
+                model=self._model,
+                max_tokens=16000,
+                system=self._prompt,
+                messages=[{"role": "user", "content": text}],
+                output_config={
+                    "format": {"type": "json_schema", "schema": anthropic.transform_schema(schema)}
+                },
+            )
+            call.set_attribute(semconv.INPUT_TOKENS, response.usage.input_tokens)
+            call.set_attribute(semconv.OUTPUT_TOKENS, response.usage.output_tokens)
+            call.set_attribute(semconv.FINISH_REASONS, [str(response.stop_reason)])
+            texts = (block.text for block in response.content if block.type == "text")
+            parsed = next(map(schema.model_validate_json, texts), None)
+        if parsed is None:
             raise RuntimeError(
                 f"no structured output from the model (stop: {response.stop_reason})"
             )
-        return response.parsed_output
+        return parsed

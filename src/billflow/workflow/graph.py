@@ -9,6 +9,7 @@ from langgraph.graph.state import CompiledStateGraph
 from billflow.extraction.extractor import Extractor
 from billflow.extraction.schema import Message, StoredBill
 from billflow.storage.db import BillRepository
+from billflow.telemetry import span
 from billflow.workflow import nodes
 
 
@@ -32,6 +33,7 @@ def build_graph(
     return graph.compile()
 
 
+@span("process.message")  # the root of this message's trace
 def process_email(
     path: Path, extractor: Extractor, repository: BillRepository, classifier: Extractor
 ) -> StoredBill | Message:
