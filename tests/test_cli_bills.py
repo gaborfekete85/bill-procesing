@@ -54,7 +54,8 @@ def run_process_then_list(capsys: pytest.CaptureFixture[str]) -> None:
     with psycopg.connect(DATABASE_URL) as connection:
         rows = connection.execute("SELECT * FROM bills").fetchall()
     assert len(rows) == 1
-    *fields, creditor, sources = rows[0][1:]
+    *fields, creditor, sources, status, exported_at = rows[0][1:]
+    assert (status, exported_at) == ("review", None)
     assert all(value not in (None, "") for value in fields)
     assert creditor is None and set(sources.values()) == {"llm"}
     assert cli.main(["bills", "list"]) == 0

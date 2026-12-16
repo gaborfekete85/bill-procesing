@@ -36,11 +36,11 @@ class Message(Classification):
     subject: str
 
 
-Source = Literal["qr", "llm"]
+Source = Literal["qr", "llm", "human"]
 
 
 class StoredBill(Bill):
-    """A bill as it is stored: which reader filled each field, and the QR creditor."""
+    """A bill as it is stored: who filled each field, and the QR creditor."""
 
     creditor: str | None = None  # only the QR code provides it
     sources: dict[str, Source]

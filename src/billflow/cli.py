@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 import anthropic
+import uvicorn
 
 from billflow import __version__
 from billflow.extraction.anthropic_adapter import (
@@ -16,6 +17,8 @@ from billflow.extraction.anthropic_adapter import (
 )
 from billflow.extraction.extractor import Extractor
 from billflow.extraction.schema import StoredBill
+from billflow.review.export import export_payables
+from billflow.review.web import create_app
 from billflow.storage.db import BillRepository, PostgresBillRepository
 from billflow.workflow.graph import process_email
 
@@ -48,6 +51,8 @@ def build_parser() -> argparse.ArgumentParser:
     bills.add_subparsers(dest="bills_command", required=True).add_parser("list")
     messages = commands.add_parser("messages", help="work with processed messages")
     messages.add_subparsers(dest="messages_command", required=True).add_parser("list")
+    commands.add_parser("review", help="serve the review page on http://127.0.0.1:8000")
+    commands.add_parser("export", help="write new approved bills to a CSV file in exports/")
     return parser
 
 
@@ -72,6 +77,15 @@ def main(argv: list[str] | None = None) -> int:
                 line += f" | ref {bill.payment_reference} | creditor {bill.creditor}"
                 line += f" | from qr: {', '.join(from_qr)}"
             print(line)
+    elif args.command == "review":
+        # Loopback only: the page has no login.
+        uvicorn.run(create_app(open_repository()), host="127.0.0.1", port=8000)
+    elif args.command == "export":
+        exported = export_payables(open_repository(), Path("exports"))
+        if exported:
+            print(f"Exported {exported[1]} bill(s) to {exported[0]}")
+        else:
+            print("Nothing to export")
     else:
         parser.print_help()
     return 0

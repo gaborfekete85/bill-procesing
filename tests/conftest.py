@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -51,6 +52,8 @@ class MemoryRepository:
     def __init__(self) -> None:
         self.bills: list[StoredBill] = []
         self.messages: list[Any] = []
+        self.decided: dict[int, str] = {}  # bill id to "approved" or "rejected"
+        self.exported: set[int] = set()
 
     def save_message(self, message: Any) -> None:
         self.messages.append(message)
@@ -63,6 +66,31 @@ class MemoryRepository:
 
     def list_bills(self) -> list[StoredBill]:
         return self.bills
+
+    def bills_with_status(self, status: str) -> dict[int, StoredBill]:
+        numbered = enumerate(self.bills, start=1)
+        return {i: bill for i, bill in numbered if self.decided.get(i, "review") == status}
+
+    def approve(self, bill_id: int, bill: StoredBill) -> bool:
+        if bill_id not in self.bills_with_status("review"):
+            return False
+        self.bills[bill_id - 1] = bill
+        self.decided[bill_id] = "approved"
+        return True
+
+    def reject(self, bill_id: int) -> bool:
+        if bill_id not in self.bills_with_status("review"):
+            return False
+        self.decided[bill_id] = "rejected"
+        return True
+
+    def export(self, write: Callable[[list[StoredBill]], None]) -> int:
+        approved = self.bills_with_status("approved")
+        due = {i: bill for i, bill in approved.items() if i not in self.exported}
+        if due:
+            write(list(due.values()))
+        self.exported.update(due)
+        return len(due)
 
 
 @pytest.fixture
