@@ -1,10 +1,5 @@
 From: sender@example.com
-To: you@example.com
 Subject: Credit note CN-7
-MIME-Version: 1.0
 Content-Type: text/plain; charset="utf-8"
-Content-Transfer-Encoding: 8bit
 
-Hello,
-we have credited CHF 20.00 to your account for the returned item.
-No payment is needed.
+Hello, we have credited CHF 20.00 to your account for the returned item. No payment is needed.

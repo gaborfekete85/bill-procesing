@@ -18,6 +18,24 @@ class Bill(BaseModel):
     payment_reference: str
 
 
+Label = Literal["bill", "payment_reminder", "receipt", "credit_note", "not_a_bill"]
+Language = Literal["de", "fr", "it", "en"]
+
+
+class Classification(BaseModel):
+    """What the classifier answers about a message."""
+
+    label: Label
+    language: Language
+
+
+class Message(Classification):
+    """A message as it is stored: every one of them, whatever its label."""
+
+    sender: str
+    subject: str
+
+
 Source = Literal["qr", "llm"]
 
 

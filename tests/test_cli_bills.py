@@ -98,6 +98,7 @@ def test_postgres_keeps_sources_and_upgrades_the_old_table(
     path = qr_email(tmp_path, qr_pdf(qr_bill(**QRR)))
     from_qr = process_email(path, extractor, repository, StubClassifier())
     assert PostgresBillRepository(DATABASE_URL).list_bills() == [stored(SAMPLE_BILL), from_qr]
+    assert repository.list_messages()[-1].label == "bill"
 
 
 def test_readme_explains_how_to_run_it() -> None:

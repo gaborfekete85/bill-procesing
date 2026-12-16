@@ -9,6 +9,7 @@ from qr_bills import CREDITOR, QRR, SCOR, qr_bill, qr_email, qr_pdf
 
 from billflow import cli
 from billflow.documents.qr import QrBill, parse_payload
+from billflow.extraction.schema import StoredBill
 from billflow.workflow import nodes
 from billflow.workflow.graph import process_email
 
@@ -67,6 +68,7 @@ def test_qr_values_are_stored_and_the_model_fills_the_rest(
 ) -> None:
     path = qr_email(tmp_path, qr_pdf(qr_bill(**generated)))
     bill = process_email(path, extractor, repository, StubClassifier())
+    assert isinstance(bill, StoredBill)
 
     assert repository.bills == [bill]
     assert extractor.asked == [asked]

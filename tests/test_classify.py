@@ -1,10 +1,9 @@
-"""Classification and routing. The stub answers with the label named in the fixture's file name;
-only the live test asks a real model (BILLFLOW_LIVE=1 and LLM_API_KEY, skipped by default)."""
+"""Classification and routing. Stubs answer as the fixture name says; live tests ask Claude."""
 
 import json
 import os
 from pathlib import Path
-from typing import get_args
+from typing import Any, get_args
 
 import anthropic
 import httpx2
@@ -12,6 +11,7 @@ import pytest
 from conftest import MemoryRepository, StubClassifier, StubExtractor
 
 from billflow import cli
+from billflow.documents.email import email_text
 from billflow.extraction import schema
 from billflow.workflow import graph
 
@@ -21,28 +21,23 @@ LANGUAGES = {"de", "fr", "it", "en"}
 PAYABLE = {"bill", "payment_reminder"}
 
 
-def expected(path: Path) -> tuple[str, str]:
-    label, language = path.stem.split("-")
-    return label, language
-
-
 def test_fixtures_cover_every_label_and_language() -> None:
-    assert {expected(path)[0] for path in FIXTURES} == LABELS
-    assert {expected(path)[1] for path in FIXTURES} == LANGUAGES
+    assert {path.stem.split("-")[0] for path in FIXTURES} == LABELS
+    assert {path.stem.split("-")[1] for path in FIXTURES} == LANGUAGES
 
 
 @pytest.mark.parametrize("path", FIXTURES, ids=lambda path: path.stem)
 def test_only_what_asks_for_payment_reaches_extraction(
     path: Path, extractor: StubExtractor, repository: MemoryRepository
 ) -> None:
-    label, language = expected(path)
+    label, language = path.stem.split("-")
     classifier = StubClassifier(label, language)
     graph.process_email(path, extractor, repository, classifier)
 
     [message] = repository.messages
     assert (message.label, message.language) == (label, language)
     assert message.sender == "sender@example.com" and message.subject
-    assert classifier.texts[0].startswith(f"Subject: {message.subject}\n")
+    assert classifier.texts == [f"Subject: {message.subject}\n\n{email_text(path)}"]
     assert len(extractor.texts) == len(repository.bills) == (1 if label in PAYABLE else 0)
 
 
@@ -56,7 +51,9 @@ def test_messages_list_shows_every_message_and_bills_list_only_bills(
     monkeypatch.setattr(cli, "open_extractor", lambda: extractor)
     for path in FIXTURES:
         if path.stem in ("bill-de", "receipt-it", "not_a_bill-de"):
-            monkeypatch.setattr(cli, "open_classifier", lambda p=path: StubClassifier(*expected(p)))
+            monkeypatch.setattr(
+                cli, "open_classifier", lambda p=path: StubClassifier(*p.stem.split("-"))
+            )
             assert cli.main(["process", str(path)]) == 0
     assert "Closed message: receipt (it)" in capsys.readouterr().out
 
@@ -73,7 +70,7 @@ def test_messages_list_shows_every_message_and_bills_list_only_bills(
 def test_classification_is_structured_output_from_the_configured_model(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    sent: list[dict[str, object]] = []
+    sent: list[Any] = []
 
     def reply(request: httpx2.Request) -> httpx2.Response:
         sent.append(json.loads(request.content))
@@ -101,7 +98,7 @@ def test_classification_is_structured_output_from_the_configured_model(
 
     assert (answer.label, answer.language) == ("receipt", "fr")
     assert sent[0]["model"] == "some-small-model"
-    properties = json.loads(json.dumps(sent[0]))["output_config"]["format"]["schema"]["properties"]
+    properties = sent[0]["output_config"]["format"]["schema"]["properties"]
     assert set(properties["label"]["enum"]) == LABELS == set(get_args(schema.Label))
     assert set(properties["language"]["enum"]) == LANGUAGES
 
@@ -120,7 +117,7 @@ def test_readme_diagram_is_the_graph_with_its_conditional_edge(
     edges = {(e.source, e.target) for e in drawn.edges if e.conditional}
     assert edges == {("classify", "decode_qr"), ("classify", "__end__")}
     readme = (Path(__file__).parent.parent / "README.md").read_text()
-    assert f"```mermaid\n{drawn.draw_mermaid()}```" in readme
+    assert f"```mermaid\n{drawn.draw_mermaid(with_styles=False)}```" in readme
 
 
 @pytest.mark.skipif(os.environ.get("BILLFLOW_LIVE") != "1", reason="live model test")
@@ -130,4 +127,4 @@ def test_live_classifier_labels_each_fixture(
 ) -> None:
     graph.process_email(path, extractor, repository, cli.open_classifier())
     [message] = repository.messages
-    assert (message.label, message.language) == expected(path)
+    assert [message.label, message.language] == path.stem.split("-")

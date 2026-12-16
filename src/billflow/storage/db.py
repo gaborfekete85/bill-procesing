@@ -7,7 +7,7 @@ import psycopg
 from psycopg.rows import class_row
 from psycopg.types.json import Jsonb
 
-from billflow.extraction.schema import Bill, StoredBill
+from billflow.extraction.schema import Bill, Message, StoredBill
 
 CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS bills (
@@ -20,6 +20,15 @@ CREATE TABLE IF NOT EXISTS bills (
     currency text NOT NULL,
     iban text NOT NULL,
     payment_reference text NOT NULL
+)
+"""
+CREATE_MESSAGES = """
+CREATE TABLE IF NOT EXISTS messages (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    sender text NOT NULL,
+    subject text NOT NULL,
+    label text NOT NULL,
+    language text NOT NULL
 )
 """
 # Rows stored before these columns existed were filled by the model alone.
@@ -40,6 +49,10 @@ class BillRepository(Protocol):
 
     def list_bills(self) -> list[StoredBill]: ...
 
+    def save_message(self, message: Message) -> None: ...
+
+    def list_messages(self) -> list[Message]: ...
+
 
 class PostgresBillRepository:
     def __init__(self, url: str) -> None:
@@ -47,6 +60,22 @@ class PostgresBillRepository:
         with psycopg.connect(url) as connection:
             connection.execute(CREATE_TABLE)
             connection.execute(ADD_SOURCE_COLUMNS)
+            connection.execute(CREATE_MESSAGES)
+
+    def save_message(self, message: Message) -> None:
+        with psycopg.connect(self._url) as connection:
+            connection.execute(
+                "INSERT INTO messages (sender, subject, label, language) "
+                "VALUES (%(sender)s, %(subject)s, %(label)s, %(language)s)",
+                message.model_dump(),
+            )
+
+    def list_messages(self) -> list[Message]:
+        with psycopg.connect(self._url) as connection:
+            cursor = connection.cursor(row_factory=class_row(Message))
+            return cursor.execute(
+                "SELECT sender, subject, label, language FROM messages ORDER BY id"
+            ).fetchall()
 
     def save(self, bill: StoredBill) -> None:
         with psycopg.connect(self._url) as connection:

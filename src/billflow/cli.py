@@ -9,8 +9,13 @@ from pathlib import Path
 import anthropic
 
 from billflow import __version__
-from billflow.extraction.anthropic_adapter import AnthropicExtractor
+from billflow.extraction.anthropic_adapter import (
+    CLASSIFY_MODEL,
+    CLASSIFY_PROMPT,
+    AnthropicExtractor,
+)
 from billflow.extraction.extractor import Extractor
+from billflow.extraction.schema import StoredBill
 from billflow.storage.db import BillRepository, PostgresBillRepository
 from billflow.workflow.graph import process_email
 
@@ -19,19 +24,30 @@ def open_repository() -> BillRepository:
     return PostgresBillRepository(os.environ["DATABASE_URL"])
 
 
-def open_extractor() -> Extractor:
+def open_client() -> anthropic.Anthropic:
     # max_retries=0: retry policy arrives with its own ticket.
-    return AnthropicExtractor(anthropic.Anthropic(api_key=os.environ["LLM_API_KEY"], max_retries=0))
+    return anthropic.Anthropic(api_key=os.environ["LLM_API_KEY"], max_retries=0)
+
+
+def open_extractor() -> Extractor:
+    return AnthropicExtractor(open_client())
+
+
+def open_classifier() -> Extractor:
+    model = os.environ.get("CLASSIFY_MODEL") or CLASSIFY_MODEL
+    return AnthropicExtractor(open_client(), model, CLASSIFY_PROMPT)
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="billflow", description=__doc__)
     parser.add_argument("--version", action="version", version=f"billflow {__version__}")
     commands = parser.add_subparsers(dest="command")
-    process = commands.add_parser("process", help="store the bill in a saved email")
+    process = commands.add_parser("process", help="label a saved email and store its bill")
     process.add_argument("file", type=Path, help="path to an .eml file")
     bills = commands.add_parser("bills", help="work with stored bills")
     bills.add_subparsers(dest="bills_command", required=True).add_parser("list")
+    messages = commands.add_parser("messages", help="work with processed messages")
+    messages.add_subparsers(dest="messages_command", required=True).add_parser("list")
     return parser
 
 
@@ -39,8 +55,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "process":
-        bill = process_email(args.file, open_extractor(), open_repository())
-        print(f"Stored bill {bill.invoice_number} from {bill.vendor}")
+        result = process_email(args.file, open_extractor(), open_repository(), open_classifier())
+        if isinstance(result, StoredBill):
+            print(f"Stored bill {result.invoice_number} from {result.vendor}")
+        else:
+            print(f"Closed message: {result.label} ({result.language}), no bill stored")
+    elif args.command == "messages":
+        for message in open_repository().list_messages():
+            print(f"{message.label} | {message.language} | {message.sender} | {message.subject}")
     elif args.command == "bills":
         for bill in open_repository().list_bills():
             line = f"{bill.vendor} | {bill.amount} {bill.currency} | due {bill.due_date}"

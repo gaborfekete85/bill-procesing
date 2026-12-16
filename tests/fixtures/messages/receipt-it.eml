@@ -1,10 +1,5 @@
 From: sender@example.com
-To: you@example.com
 Subject: Ricevuta di pagamento
-MIME-Version: 1.0
 Content-Type: text/plain; charset="utf-8"
-Content-Transfer-Encoding: 8bit
 
-Buongiorno,
-abbiamo ricevuto il suo pagamento di CHF 45.00.
-Non deve pagare nulla.
+Buongiorno, abbiamo ricevuto il suo pagamento di CHF 45.00. Non deve pagare nulla.
