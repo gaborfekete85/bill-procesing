@@ -11,7 +11,7 @@ Needs [uv](https://docs.astral.sh/uv/), Docker and an Anthropic API key. From th
 ```bash
 uv sync
 cp .env.example .env        # then set LLM_API_KEY
-docker compose up -d        # Postgres on localhost:5432, Grafana on localhost:3000
+docker compose up -d        # Postgres on localhost:5432, Grafana on :3000, Langfuse on :3001
 uv run --env-file .env billflow process tests/fixtures/sample_bill.eml
 uv run --env-file .env billflow bills list
 uv run --env-file .env billflow messages list
@@ -76,6 +76,14 @@ uv run --env-file .env billflow process tests/fixtures/sample_bill.eml 2>&1 >/de
 
 Each message is one trace: a `process.message` root, a `node.<name>` span per step and a `chat <model>` span per model call with `gen_ai.*` attributes, never the prompt or completion. Traces and redacted logs go over OTLP to the Collector at `OTEL_EXPORTER_OTLP_ENDPOINT` (default `http://localhost:4318`); while it is down commands still succeed, and that telemetry is lost silently. In Grafana (http://localhost:3000), open Explore, Tempo, search for service `billflow`, and use "Related logs" to jump to Loki.
 
+## Model calls and cost
+
+The Collector also sends each message's root span and model calls to a self-hosted Langfuse (http://localhost:3001, `local@billflow.test` / `billflow-local`); its first start takes a few minutes. A bill is one trace: take `trace_id` from its `bill.saved` log line and open that trace in the BillFlow project. Each call shows its model, tokens, latency and cost.
+
+The cost is set on the span as `gen_ai.usage.cost`, from the list prices in `src/billflow/telemetry/prices.toml`. A model that is not listed there gets none from BillFlow, so check the table when you change `CLASSIFY_MODEL` or a price changes.
+
+To turn Langfuse off, remove `OTELCOL_EXTRA_ARGS` from `otel-lgtm` in `docker-compose.yml` and run `docker compose up -d otel-lgtm`. The application does not change. The Langfuse containers can then be stopped. The passwords and keys in `compose.langfuse.yaml` and `otelcol/langfuse.yaml` are for this machine only.
+
 ## Run the checks
 
 Needs [uv](https://docs.astral.sh/uv/). From the repo root:
@@ -94,6 +102,8 @@ The Postgres tests are skipped by default. They drop and recreate the `bills` ta
 docker compose exec postgres createdb -U billflow billflow_test
 BILLFLOW_TEST_DATABASE_URL=postgresql://billflow:billflow@localhost:5432/billflow_test uv run pytest
 ```
+
+`BILLFLOW_DOCKER=1 uv run pytest tests/test_collector.py` checks the Collector configuration with the real Collector, and needs only Docker.
 
 Adding `BILLFLOW_LIVE=1` and `LLM_API_KEY` also runs the tests against the real models.
 

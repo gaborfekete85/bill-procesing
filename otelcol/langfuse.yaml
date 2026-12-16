@@ -1,0 +1,30 @@
+# Merged on top of the Collector's own configuration: LLM spans also go to Langfuse.
+
+extensions:
+  basicauth/langfuse:
+    client_auth: # the local project that compose.langfuse.yaml creates
+      username: pk-lf-billflow-local
+      password: sk-lf-billflow-local
+
+processors:
+  filter/llm: # drops all but the model calls and the root that names the message's trace
+    error_mode: ignore
+    traces:
+      span:
+        - attributes["gen_ai.operation.name"] == nil and name != "process.message"
+
+exporters:
+  otlp_http/langfuse:
+    endpoint: ${env:LANGFUSE_OTLP_ENDPOINT:-http://langfuse-web:3000/api/public/otel}
+    auth:
+      authenticator: basicauth/langfuse
+    headers:
+      x-langfuse-ingestion-version: "4" # without it new spans show up minutes late
+
+service:
+  extensions: [health_check, basicauth/langfuse]
+  pipelines:
+    traces/langfuse:
+      receivers: [otlp]
+      processors: [filter/llm, batch]
+      exporters: [otlp_http/langfuse]

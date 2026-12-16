@@ -1,0 +1,15 @@
+# USD per million tokens, first-party API list prices, checked 2026-12-16.
+# https://platform.claude.com/docs/en/about-claude/pricing
+# A model without an entry here gets no cost on its span.
+
+[claude-opus-5-5]
+input = 4.00
+output = 20.00
+
+[claude-haiku-5-5]
+input = 0.10
+output = 0.50
+# A prompt over this many tokens is billed at the long prices.
+long_prompt_over = 100_000
+long_input = 0.50
+long_output = 2.50

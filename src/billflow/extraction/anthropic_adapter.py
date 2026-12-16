@@ -4,7 +4,7 @@ import anthropic
 from opentelemetry.trace import SpanKind
 from pydantic import BaseModel
 
-from billflow.telemetry import semconv, span
+from billflow.telemetry import pricing, semconv, span
 
 MODEL = "claude-opus-5-5"
 PROMPT = (
@@ -49,6 +49,9 @@ class AnthropicExtractor:
             call.set_attribute(semconv.INPUT_TOKENS, response.usage.input_tokens)
             call.set_attribute(semconv.OUTPUT_TOKENS, response.usage.output_tokens)
             call.set_attribute(semconv.FINISH_REASONS, [str(response.stop_reason)])
+            tokens = (response.usage.input_tokens, response.usage.output_tokens)
+            if (cost := pricing.cost_usd(self._model, *tokens)) is not None:
+                call.set_attribute(semconv.COST_USD, cost)
             texts = (block.text for block in response.content if block.type == "text")
             parsed = next(map(schema.model_validate_json, texts), None)
         if parsed is None:

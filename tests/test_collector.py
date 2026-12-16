@@ -82,6 +82,7 @@ def process_a_bill_through_a_collector(monkeypatch: pytest.MonkeyPatch, *options
 
 def test_the_collector_accepts_the_configuration() -> None:
     validate = "cd /otel-lgtm && ./otelcol-contrib/otelcol-contrib validate "
+    validate += "--feature-gates=service.profilesSupport "  # as the image runs it
     validate += "--config=file:./otelcol-config.yaml $OTELCOL_EXTRA_ARGS"
     run = [*COMPOSE, "run", "--rm", "--no-deps", "--entrypoint", "sh", "otel-lgtm"]
     docker(*run, "-c", f'test -n "$OTELCOL_EXTRA_ARGS" && {validate}')
