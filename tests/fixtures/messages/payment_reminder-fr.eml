@@ -1,0 +1,10 @@
+From: sender@example.com
+To: you@example.com
+Subject: Rappel de paiement
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+Bonjour,
+notre facture F-118 de CHF 90.00 est encore impayée.
+Merci de la régler sous 10 jours.

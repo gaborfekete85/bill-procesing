@@ -9,7 +9,14 @@ from pathlib import Path
 
 import psycopg
 import pytest
-from conftest import SAMPLE_BILL, SAMPLE_EML, MemoryRepository, StubExtractor, stored
+from conftest import (
+    SAMPLE_BILL,
+    SAMPLE_EML,
+    MemoryRepository,
+    StubClassifier,
+    StubExtractor,
+    stored,
+)
 from qr_bills import QRR, qr_bill, qr_email, qr_pdf
 
 from billflow import cli
@@ -62,6 +69,7 @@ def test_process_stores_one_complete_bill_in_postgres(
 ) -> None:
     monkeypatch.setenv("DATABASE_URL", DATABASE_URL)
     monkeypatch.setattr(cli, "open_extractor", lambda: extractor)
+    monkeypatch.setattr(cli, "open_classifier", StubClassifier)
     run_process_then_list(capsys)
 
 
@@ -88,7 +96,7 @@ def test_postgres_keeps_sources_and_upgrades_the_old_table(
         )
     repository = PostgresBillRepository(DATABASE_URL)
     path = qr_email(tmp_path, qr_pdf(qr_bill(**QRR)))
-    from_qr = process_email(path, extractor, repository)
+    from_qr = process_email(path, extractor, repository, StubClassifier())
     assert PostgresBillRepository(DATABASE_URL).list_bills() == [stored(SAMPLE_BILL), from_qr]
 
 
