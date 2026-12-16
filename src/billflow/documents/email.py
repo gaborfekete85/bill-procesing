@@ -21,6 +21,12 @@ def pdf_pages(path: Path) -> Iterator[pymupdf.Page]:
                 yield from pdf
 
 
+def headers(path: Path) -> tuple[str, str]:
+    """The sender and the subject."""
+    message = _read(path)
+    return str(message.get("From", "")), str(message.get("Subject", ""))
+
+
 def email_text(path: Path) -> str:
     parts: list[str] = []
     body = _read(path).get_body(preferencelist=("plain", "html"))

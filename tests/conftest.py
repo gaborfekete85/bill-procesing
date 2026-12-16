@@ -1,6 +1,7 @@
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import BaseModel
@@ -36,9 +37,26 @@ class StubExtractor:
         return schema.model_validate(SAMPLE_BILL.model_dump(include=set(schema.model_fields)))
 
 
+class StubClassifier:
+    def __init__(self, label: str = "bill", language: str = "en") -> None:
+        self.answer = {"label": label, "language": language}
+        self.texts: list[str] = []
+
+    def extract[T: BaseModel](self, text: str, schema: type[T]) -> T:
+        self.texts.append(text)
+        return schema.model_validate(self.answer)
+
+
 class MemoryRepository:
     def __init__(self) -> None:
         self.bills: list[StoredBill] = []
+        self.messages: list[Any] = []
+
+    def save_message(self, message: Any) -> None:
+        self.messages.append(message)
+
+    def list_messages(self) -> list[Any]:
+        return self.messages
 
     def save(self, bill: StoredBill) -> None:
         self.bills.append(bill)
@@ -50,6 +68,11 @@ class MemoryRepository:
 @pytest.fixture
 def extractor() -> StubExtractor:
     return StubExtractor()
+
+
+@pytest.fixture
+def classifier() -> StubClassifier:
+    return StubClassifier()
 
 
 @pytest.fixture

@@ -14,11 +14,27 @@ cp .env.example .env        # then set LLM_API_KEY
 docker compose up -d        # Postgres on localhost:5432
 uv run --env-file .env billflow process tests/fixtures/sample_bill.eml
 uv run --env-file .env billflow bills list
+uv run --env-file .env billflow messages list
 ```
 
 In Gmail, "Download message" saves a real bill as an `.eml` file. Keep it in `private/`, which git ignores. Its text and the text of its PDF attachments are sent to the model provider.
 
 This is the happy path: nothing is retried or validated yet, processing a file twice stores two bills, and you should compare each bill with its PDF.
+
+## The workflow
+
+A small model first labels each message as bill, payment reminder, receipt, credit note or not a bill, in German, French, Italian or English. Only bills and reminders go on to extraction; the others are kept in `messages list` and closed. `CLASSIFY_MODEL` chooses the classifying model. A dotted line is a conditional edge.
+
+```mermaid
+graph TD;
+	__start__ --> load;
+	classify -. &nbsp;closed&nbsp; .-> __end__;
+	classify -. &nbsp;payable&nbsp; .-> decode_qr;
+	decode_qr --> extract;
+	extract --> save;
+	load --> classify;
+	save --> __end__;
+```
 
 ## Run the checks
 
@@ -32,14 +48,14 @@ uv run billflow --version
 
 These are the same checks g-stack runs before and after every ticket.
 
-The Postgres tests are skipped by default. They drop and recreate the `bills` table, so point them at a database you can lose:
+The Postgres tests are skipped by default. They drop and recreate the `bills` table and add to `messages`, so point them at a database you can lose:
 
 ```bash
 docker compose exec postgres createdb -U billflow billflow_test
 BILLFLOW_TEST_DATABASE_URL=postgresql://billflow:billflow@localhost:5432/billflow_test uv run pytest
 ```
 
-Adding `BILLFLOW_LIVE=1` and `LLM_API_KEY` also runs one test against the real model.
+Adding `BILLFLOW_LIVE=1` and `LLM_API_KEY` also runs the tests against the real models.
 
 ## Configuration
 

@@ -5,7 +5,14 @@ from pathlib import Path
 
 import pymupdf
 import pytest
-from conftest import SAMPLE_BILL, SAMPLE_EML, MemoryRepository, StubExtractor, stored
+from conftest import (
+    SAMPLE_BILL,
+    SAMPLE_EML,
+    MemoryRepository,
+    StubClassifier,
+    StubExtractor,
+    stored,
+)
 
 from billflow.workflow import nodes
 from billflow.workflow.graph import process_email
@@ -76,9 +83,9 @@ def test_save_stores_the_bill(repository: MemoryRepository) -> None:
 
 
 def test_graph_loads_extracts_and_saves_one_bill(
-    extractor: StubExtractor, repository: MemoryRepository
+    classifier: StubClassifier, extractor: StubExtractor, repository: MemoryRepository
 ) -> None:
-    assert process_email(SAMPLE_EML, extractor, repository) == stored(SAMPLE_BILL)
+    assert process_email(SAMPLE_EML, extractor, repository, classifier) == stored(SAMPLE_BILL)
     assert repository.bills == [stored(SAMPLE_BILL)]
     assert extractor.asked == [set(type(SAMPLE_BILL).model_fields)]
     [sent] = extractor.texts
