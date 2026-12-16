@@ -5,6 +5,7 @@ also needs LLM_API_KEY and BILLFLOW_LIVE=1. Both are skipped by default.
 """
 
 import os
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -65,3 +66,9 @@ def test_live_model_fills_every_field(
 ) -> None:
     monkeypatch.setenv("DATABASE_URL", DATABASE_URL)
     run_process_then_list(capsys)
+
+
+def test_readme_explains_how_to_run_it() -> None:
+    readme = (Path(__file__).parent.parent / "README.md").read_text()
+    for command in ("docker compose up -d", "billflow process ", "billflow bills list"):
+        assert command in readme
