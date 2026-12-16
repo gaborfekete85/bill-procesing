@@ -104,9 +104,14 @@ def test_model_calls_carry_gen_ai_attributes_and_no_content() -> None:
         assert content not in everything
 
 
-def test_a_failure_marks_its_spans_without_quoting_the_completion() -> None:
+@pytest.mark.parametrize(
+    ("answer", "stop"),
+    [(f'{{"vendor": "{IBAN}"}}', "end_turn"), (f'{{"vendor": "{IBAN}', "max_tokens")],
+    ids=["off-schema", "cut-off"],
+)
+def test_a_failure_marks_its_spans_without_quoting_the_completion(answer: str, stop: str) -> None:
     classifier, repository = StubClassifier(), MemoryRepository()
-    broken = model(f'{{"vendor": "{IBAN}"}}', "end_turn", (1, 1), "big-model")
+    broken = model(answer, stop, (222, 16000), "big-model")
 
     def run() -> None:
         with pytest.raises(ValueError):
@@ -117,6 +122,9 @@ def test_a_failure_marks_its_spans_without_quoting_the_completion() -> None:
     assert set(failed) == {"process.message", "node.extract", "chat big-model"}
     assert {s.status.description for s in failed.values()} == {"ValidationError"}
     assert IBAN not in "".join(s.to_json() for s in spans)
+    call = dict(failed["chat big-model"].attributes or {})
+    keys = ("usage.input_tokens", "usage.output_tokens", "response.finish_reasons")
+    assert [call.get(f"gen_ai.{key}") for key in keys] == [222, 16000, (stop,)]
 
 
 def test_every_log_line_carries_the_ids_of_the_active_span(
