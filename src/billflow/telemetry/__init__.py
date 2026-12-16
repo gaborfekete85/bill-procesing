@@ -14,8 +14,7 @@ from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
 
-# Seconds one export may take, so that a Collector that is down hardly delays a command.
-TIMEOUT = 2
+TIMEOUT = 2  # seconds per export, so that a Collector that is down hardly delays a command
 
 _tracers: TracerProvider | None = None
 _loggers: LoggerProvider | None = None

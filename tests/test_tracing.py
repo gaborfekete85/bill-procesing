@@ -47,8 +47,7 @@ def traced(run: Any) -> list[ReadableSpan]:
 
 def model(answer: str, stop: str, tokens: tuple[int, int], name: str) -> AnthropicExtractor:
     body: dict[str, Any] = {"id": "msg_1", "type": "message", "role": "assistant", "model": name}
-    body["content"] = [{"type": "text", "text": answer}]
-    body["stop_reason"] = stop
+    body |= {"content": [{"type": "text", "text": answer}], "stop_reason": stop}
     body["usage"] = {"input_tokens": tokens[0], "output_tokens": tokens[1]}
     transport = httpx2.MockTransport(lambda request: httpx2.Response(200, json=body))
     http = anthropic.DefaultHttpxClient(transport=transport)
@@ -104,14 +103,10 @@ def test_model_calls_carry_gen_ai_attributes_and_no_content() -> None:
         assert content not in everything
 
 
-@pytest.mark.parametrize(
-    ("answer", "stop"),
-    [(f'{{"vendor": "{IBAN}"}}', "end_turn"), (f'{{"vendor": "{IBAN}', "max_tokens")],
-    ids=["off-schema", "cut-off"],
-)
-def test_a_failure_marks_its_spans_without_quoting_the_completion(answer: str, stop: str) -> None:
+@pytest.mark.parametrize(("end", "stop"), [('"}', "end_turn"), ("", "max_tokens")])
+def test_a_failure_marks_its_spans_without_quoting_the_completion(end: str, stop: str) -> None:
     classifier, repository = StubClassifier(), MemoryRepository()
-    broken = model(answer, stop, (222, 16000), "big-model")
+    broken = model(f'{{"vendor": "{IBAN}{end}', stop, (222, 16000), "big-model")
 
     def run() -> None:
         with pytest.raises(ValueError):

@@ -36,18 +36,23 @@ class AnthropicExtractor:
         }
         # No prompt or completion goes on the span: both quote the bill.
         with span(f"chat {self._model}", SpanKind.CLIENT, request) as call:
-            response = self._client.messages.parse(
+            # Not messages.parse: it raises on a rejected completion and drops the token counts.
+            response = self._client.messages.create(
                 model=self._model,
                 max_tokens=16000,
                 system=self._prompt,
                 messages=[{"role": "user", "content": text}],
-                output_format=schema,
+                output_config={
+                    "format": {"type": "json_schema", "schema": anthropic.transform_schema(schema)}
+                },
             )
             call.set_attribute(semconv.INPUT_TOKENS, response.usage.input_tokens)
             call.set_attribute(semconv.OUTPUT_TOKENS, response.usage.output_tokens)
             call.set_attribute(semconv.FINISH_REASONS, [str(response.stop_reason)])
-        if response.parsed_output is None:
+            texts = (block.text for block in response.content if block.type == "text")
+            parsed = next(map(schema.model_validate_json, texts), None)
+        if parsed is None:
             raise RuntimeError(
                 f"no structured output from the model (stop: {response.stop_reason})"
             )
-        return response.parsed_output
+        return parsed

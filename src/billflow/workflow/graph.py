@@ -33,12 +33,11 @@ def build_graph(
     return graph.compile()
 
 
+@span("process.message")  # the root of this message's trace
 def process_email(
     path: Path, extractor: Extractor, repository: BillRepository, classifier: Extractor
 ) -> StoredBill | Message:
     """The stored bill, or the closed message when it did not ask for payment."""
-    graph = build_graph(extractor, repository, classifier)
-    with span("process.message"):  # the root of this message's trace
-        state = graph.invoke({"path": path})
+    state = build_graph(extractor, repository, classifier).invoke({"path": path})
     result: StoredBill | Message = state.get("bill") or state["message"]
     return result

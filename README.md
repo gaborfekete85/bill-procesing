@@ -74,9 +74,7 @@ uv run --env-file .env billflow process tests/fixtures/sample_bill.eml 2>&1 >/de
 
 ## Traces
 
-Each message is one trace: a `process.message` root, a `node.<name>` span per step and a `chat <model>` span per model call with `gen_ai.*` attributes, never the prompt or completion. Traces and redacted logs go over OTLP to the Collector at `OTEL_EXPORTER_OTLP_ENDPOINT` (default `http://localhost:4318`); while it is down commands still succeed, and that telemetry is lost silently.
-
-In Grafana (http://localhost:3000), open Explore, Tempo, search for service `billflow`, and use "Logs for this span" to jump to Loki.
+Each message is one trace: a `process.message` root, a `node.<name>` span per step and a `chat <model>` span per model call with `gen_ai.*` attributes, never the prompt or completion. Traces and redacted logs go over OTLP to the Collector at `OTEL_EXPORTER_OTLP_ENDPOINT` (default `http://localhost:4318`); while it is down commands still succeed, and that telemetry is lost silently. In Grafana (http://localhost:3000), open Explore, Tempo, search for service `billflow`, and use "Related logs" to jump to Loki.
 
 ## Run the checks
 
