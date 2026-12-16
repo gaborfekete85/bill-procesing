@@ -3,8 +3,9 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from pydantic import BaseModel
 
-from billflow.extraction.schema import Bill
+from billflow.extraction.schema import Bill, StoredBill
 
 SAMPLE_EML = Path(__file__).parent / "fixtures" / "sample_bill.eml"
 SAMPLE_BILL = Bill(
@@ -19,23 +20,30 @@ SAMPLE_BILL = Bill(
 )
 
 
+def stored(bill: Bill) -> StoredBill:
+    """The bill as it is stored when the model filled every field."""
+    return StoredBill(**bill.model_dump(), sources=dict.fromkeys(Bill.model_fields, "llm"))
+
+
 class StubExtractor:
     def __init__(self) -> None:
         self.texts: list[str] = []
+        self.asked: list[set[str]] = []
 
-    def extract(self, text: str) -> Bill:
+    def extract[T: BaseModel](self, text: str, schema: type[T]) -> T:
         self.texts.append(text)
-        return SAMPLE_BILL
+        self.asked.append(set(schema.model_fields))
+        return schema.model_validate(SAMPLE_BILL.model_dump(include=set(schema.model_fields)))
 
 
 class MemoryRepository:
     def __init__(self) -> None:
-        self.bills: list[Bill] = []
+        self.bills: list[StoredBill] = []
 
-    def save(self, bill: Bill) -> None:
+    def save(self, bill: StoredBill) -> None:
         self.bills.append(bill)
 
-    def list_bills(self) -> list[Bill]:
+    def list_bills(self) -> list[StoredBill]:
         return self.bills
 
 

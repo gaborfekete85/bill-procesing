@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pymupdf
 import pytest
-from conftest import SAMPLE_BILL, SAMPLE_EML, MemoryRepository, StubExtractor
+from conftest import SAMPLE_BILL, SAMPLE_EML, MemoryRepository, StubExtractor, stored
 
 from billflow.workflow import nodes
 from billflow.workflow.graph import process_email
@@ -66,19 +66,20 @@ def test_load_ignores_an_attachment_that_is_not_a_pdf(tmp_path: Path) -> None:
 
 
 def test_extract_sends_the_text_to_the_model(extractor: StubExtractor) -> None:
-    assert nodes.extract({"text": "a bill"}, extractor) == {"bill": SAMPLE_BILL}
+    assert nodes.extract({"text": "a bill"}, extractor) == {"bill": stored(SAMPLE_BILL)}
     assert extractor.texts == ["a bill"]
 
 
 def test_save_stores_the_bill(repository: MemoryRepository) -> None:
-    nodes.save({"bill": SAMPLE_BILL}, repository)
-    assert repository.bills == [SAMPLE_BILL]
+    nodes.save({"bill": stored(SAMPLE_BILL)}, repository)
+    assert repository.bills == [stored(SAMPLE_BILL)]
 
 
 def test_graph_loads_extracts_and_saves_one_bill(
     extractor: StubExtractor, repository: MemoryRepository
 ) -> None:
-    assert process_email(SAMPLE_EML, extractor, repository) == SAMPLE_BILL
-    assert repository.bills == [SAMPLE_BILL]
+    assert process_email(SAMPLE_EML, extractor, repository) == stored(SAMPLE_BILL)
+    assert repository.bills == [stored(SAMPLE_BILL)]
+    assert extractor.asked == [set(type(SAMPLE_BILL).model_fields)]
     [sent] = extractor.texts
     assert "Amount due: CHF 184.35" in sent
