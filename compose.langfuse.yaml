@@ -1,0 +1,103 @@
+# Self-hosted Langfuse, trimmed from its official docker-compose.yml. Local use only:
+# the passwords and keys below are throwaway defaults and only the UI is published.
+
+x-langfuse-env: &env
+  DATABASE_URL: postgresql://langfuse:langfuse@langfuse-postgres:5432/langfuse
+  SALT: billflow-local
+  ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_URL: http://clickhouse:8123
+  CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+  CLICKHOUSE_USER: clickhouse
+  CLICKHOUSE_PASSWORD: clickhouse
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  REDIS_HOST: redis
+  REDIS_AUTH: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: miniosecret
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+
+x-after-stores: &after-stores
+  langfuse-postgres: { condition: service_healthy }
+  clickhouse: { condition: service_healthy }
+  redis: { condition: service_healthy }
+  minio: { condition: service_healthy }
+
+services:
+  langfuse-web:
+    image: langfuse/langfuse:4
+    depends_on: *after-stores
+    ports:
+      - "127.0.0.1:3001:3000" # Langfuse UI; Grafana has 3000
+    environment:
+      <<: *env
+      NEXTAUTH_URL: http://localhost:3001
+      NEXTAUTH_SECRET: billflow-local
+      LANGFUSE_INIT_ORG_ID: billflow
+      LANGFUSE_INIT_PROJECT_ID: billflow
+      LANGFUSE_INIT_PROJECT_NAME: BillFlow
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-billflow-local
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-billflow-local
+      LANGFUSE_INIT_USER_EMAIL: local@billflow.test
+      LANGFUSE_INIT_USER_NAME: local
+      LANGFUSE_INIT_USER_PASSWORD: billflow-local
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:4
+    depends_on: *after-stores
+    environment: *env
+
+  langfuse-postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: langfuse
+      POSTGRES_DB: langfuse
+    volumes:
+      - langfuse_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "langfuse"]
+      interval: 2s
+      retries: 30 # the first start initialises the store
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.3.62.3
+    environment:
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: clickhouse
+    volumes:
+      - langfuse_clickhouse:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7
+    command: --requirepass langfuse --maxmemory-policy noeviction
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30 # the first start initialises the store
+
+  minio:
+    image: cgr.dev/chainguard/minio
+    entrypoint: sh
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" /data'
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: miniosecret
+    volumes:
+      - langfuse_minio:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      retries: 30 # the first start initialises the store
+
+volumes:
+  langfuse_postgres:
+  langfuse_clickhouse:
+  langfuse_minio:

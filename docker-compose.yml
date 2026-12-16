@@ -1,5 +1,8 @@
 name: billflow
 
+include:
+  - compose.langfuse.yaml
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -20,6 +23,11 @@ services:
     ports:
       - "127.0.0.1:3000:3000" # Grafana
       - "127.0.0.1:4318:4318" # OTLP over HTTP
+    environment:
+      # Adds the Langfuse pipeline to the Collector. Remove this line to turn Langfuse off.
+      OTELCOL_EXTRA_ARGS: --config=file:/otelcol/langfuse.yaml
+    volumes:
+      - ./otelcol:/otelcol:ro
 
 volumes:
   pgdata:
