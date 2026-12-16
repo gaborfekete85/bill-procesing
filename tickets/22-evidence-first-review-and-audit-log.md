@@ -1,0 +1,27 @@
+# 22: Evidence-first review and audit log
+
+**What to build:** On the review page, each field is shown beside the highlighted text in the source document it came from, and the reason the bill needs review is shown first. Every edit is stored as a structured correction (field, old value, new value, reviewer, time), and every state change is written to an append-only audit log.
+
+**Concept:** Human-in-the-loop design that makes reviewers fast and accurate, corrections that double as labels, and an audit trail.
+
+**Blocked by:** 21 (Reject ungrounded or invalid extractions)
+
+**Status:** ready-for-agent
+
+- [ ] Each field's evidence is highlighted in the source on the review page
+- [ ] The review reason appears at the top of each bill
+- [ ] Corrections are stored as structured records and can be exported in the golden set format
+- [ ] The audit log is append-only: the application cannot update or delete its rows
+- [ ] Corrections per field are exported as a metric
+
+## How to test and validate
+
+**Automated**
+- Corrections are stored as structured records, and their export validates against the golden-set schema
+- A database test proves the application's role cannot update or delete audit log rows
+
+**Manual check**
+1. Open a bill in review: each field highlights its source text
+2. Correct a field, then check the correction record and the audit log entry
+3. Try to delete an audit row as the application's database user: it is refused
+4. Export the corrections and validate them as golden-set files

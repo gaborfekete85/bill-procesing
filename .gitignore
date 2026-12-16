@@ -1,0 +1,93 @@
+# ─────────────────────────────────────────────────────────────
+# BillFlow .gitignore
+# Rule of thumb: secrets, real bills and machine-local state never
+# enter git. Lock files (uv.lock), .python-version, prompts, the
+# anonymised golden set and the committed eval baseline DO belong in git.
+# ─────────────────────────────────────────────────────────────
+
+# ── Secrets and credentials ──────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.secrets/
+/secrets/
+# Google OAuth / Gmail / service-account files
+credentials.json
+token.json
+client_secret*.json
+service-account*.json
+*-sa-key.json
+
+# ── Real bills and personal data (never commit) ──────────────
+# Put un-anonymised emails and PDFs here while labelling the golden set.
+private/
+# Local CSV / pain.001 exports produced by `billflow export`
+/exports/
+
+# ── Local data, Docker volumes and runtime state ─────────────
+/.data/
+/data/
+*.sqlite
+*.sqlite3
+*.db
+/pgdata/
+
+# ── Eval and test-run output (baseline is committed separately) ──
+evals/runs/
+evals/tmp/
+chaos-results/
+
+# ── Python ───────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+*.egg
+build/
+dist/
+.venv/
+venv/
+/env/
+pip-wheel-metadata/
+
+# ── Test, lint and type-check caches ─────────────────────────
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# ── Front end (review UI) ────────────────────────────────────
+node_modules/
+.next/
+.vite/
+.parcel-cache/
+
+# ── Logs ─────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Claude Code and g-stack ──────────────────────────────────
+.claude/settings.local.json
+.claude/worktrees/
+graphify-out/
+
+# ── Editors and OS ───────────────────────────────────────────
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo
+*~
