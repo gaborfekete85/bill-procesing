@@ -85,6 +85,8 @@ def test_review_page_lists_every_field_of_each_waiting_bill(store: BillRepositor
                 value = "Creditor GmbH"
             assert f'name="{name}" value="{value}"' in form
         assert f'formaction="/bills/{bill_id}/reject"' in form
+        # Enter in a field submits through the first button, which must not be Approve.
+        assert form.index("<button disabled hidden></button>") < form.index("<input")
 
 
 def test_review_page_escapes_text_from_the_email(store: BillRepository) -> None:

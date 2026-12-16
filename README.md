@@ -21,6 +21,15 @@ In Gmail, "Download message" saves a real bill as an `.eml` file. Keep it in `pr
 
 This is the happy path: nothing is retried or validated yet, processing a file twice stores two bills, and you should compare each bill with its PDF.
 
+## Review and export
+
+```bash
+uv run --env-file .env billflow review    # then open http://127.0.0.1:8000
+uv run --env-file .env billflow export    # writes exports/payables-<time>.csv
+```
+
+Every bill waits on the review page until you approve or reject it. You can correct any field before approving. Approved bills appear under Payables, and `export` writes each of them to a CSV file once. BillFlow pays nothing. The page has no login, so it only listens on this machine.
+
 ## The workflow
 
 A small model first labels each message as bill, payment reminder, receipt, credit note or not a bill, in German, French, Italian or English. Only bills and reminders go on to extraction; the others are kept in `messages list` and closed. `CLASSIFY_MODEL` chooses the classifying model. A dotted line is a conditional edge.
