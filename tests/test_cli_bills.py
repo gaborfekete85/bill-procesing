@@ -13,7 +13,7 @@ from conftest import SAMPLE_BILL, SAMPLE_EML, MemoryRepository, StubExtractor, s
 from qr_bills import QRR, qr_bill, qr_email, qr_pdf
 
 from billflow import cli
-from billflow.storage.db import PostgresBillRepository
+from billflow.storage.db import CREATE_TABLE, PostgresBillRepository
 from billflow.workflow.graph import process_email
 
 DATABASE_URL = os.environ.get("BILLFLOW_TEST_DATABASE_URL", "")
@@ -80,14 +80,10 @@ def test_postgres_keeps_sources_and_upgrades_the_old_table(
 ) -> None:
     with psycopg.connect(DATABASE_URL) as connection:
         connection.execute("DROP TABLE IF EXISTS bills")
-        connection.execute(
-            "CREATE TABLE bills (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
-            "vendor text, invoice_number text, issue_date date, due_date date, "
-            "amount numeric, currency text, iban text, payment_reference text)"
-        )
-        connection.execute(
-            "INSERT INTO bills (vendor, invoice_number, issue_date, due_date, amount, currency, "
-            "iban, payment_reference) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+        connection.execute(CREATE_TABLE)  # the table before this ticket
+        connection.cursor().execute(
+            f"INSERT INTO bills ({', '.join(type(SAMPLE_BILL).model_fields)}) "
+            f"VALUES ({', '.join(['%s'] * 8)})",
             list(SAMPLE_BILL.model_dump().values()),
         )
     repository = PostgresBillRepository(DATABASE_URL)

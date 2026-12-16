@@ -5,72 +5,50 @@ from pathlib import Path
 
 import pytest
 from conftest import SAMPLE_BILL, SAMPLE_EML, MemoryRepository, StubExtractor, stored
-from qr_bills import QRR, SCOR, qr_bill, qr_email, qr_pdf
+from qr_bills import CREDITOR, QRR, SCOR, qr_bill, qr_email, qr_pdf
 
 from billflow import cli
 from billflow.documents.qr import QrBill, parse_payload
 from billflow.workflow import nodes
 from billflow.workflow.graph import process_email
 
-QRR_FIELDS = QrBill(
-    iban="CH4431999123000889012",
-    creditor="Robert Schneider AG",
-    amount=Decimal("1949.75"),
-    currency="CHF",
-    payment_reference="210000000003139471430009017",
-)
-SCOR_FIELDS = QrBill(
-    iban="CH9300762011623852957",
-    creditor="Robert Schneider AG",
-    amount=Decimal("12.50"),
-    currency="EUR",
-    payment_reference="RF18539007547034",
-)
 NO_REFERENCE = {key: value for key, value in SCOR.items() if key != "reference_number"}
 OPEN_AMOUNT = {key: value for key, value in QRR.items() if key != "amount"}
+LLM_FIELDS = set(type(SAMPLE_BILL).model_fields)
 DETAILS = {"vendor", "invoice_number", "issue_date", "due_date"}
+PAYLOAD: str = qr_bill(**QRR).qr_data()
+
+
+def fields(generated: dict[str, str]) -> QrBill:
+    """What decoding must give back for a generated bill."""
+    return QrBill(
+        iban=generated["account"],
+        creditor=CREDITOR["name"],
+        amount=Decimal(generated["amount"]) if "amount" in generated else None,
+        currency=generated["currency"],
+        payment_reference=generated.get("reference_number", ""),
+    )
 
 
 def decode(path: Path) -> QrBill | None:
     return nodes.decode_qr({"path": path})["qr"]
 
 
-@pytest.mark.parametrize(
-    ("generated", "expected"),
-    [
-        (QRR, QRR_FIELDS),
-        (SCOR, SCOR_FIELDS),
-        (NO_REFERENCE, SCOR_FIELDS.model_copy(update={"payment_reference": ""})),
-        (OPEN_AMOUNT, QRR_FIELDS.model_copy(update={"amount": None})),
-    ],
-    ids=["qr-reference", "creditor-reference", "no-reference", "open-amount"],
-)
-def test_decodes_the_generated_values(
-    generated: dict[str, str], expected: QrBill, tmp_path: Path
-) -> None:
-    assert decode(qr_email(tmp_path, qr_pdf(qr_bill(**generated)))) == expected
+@pytest.mark.parametrize("generated", [QRR, SCOR, NO_REFERENCE, OPEN_AMOUNT])
+def test_decodes_the_generated_values(generated: dict[str, str], tmp_path: Path) -> None:
+    assert decode(qr_email(tmp_path, qr_pdf(qr_bill(**generated)))) == fields(generated)
 
 
-def test_the_same_slip_twice_is_one_qr_bill(tmp_path: Path) -> None:
+def test_only_one_distinct_slip_counts(tmp_path: Path) -> None:
     pdf = qr_pdf(qr_bill(**QRR))
-    assert decode(qr_email(tmp_path, pdf, pdf)) == QRR_FIELDS
-
-
-def test_two_different_slips_are_left_to_the_model(tmp_path: Path) -> None:
-    pdf = qr_pdf(qr_bill(**QRR), qr_bill(**SCOR))
-    assert decode(qr_email(tmp_path, pdf)) is None
-
-
-def test_a_bill_without_a_qr_code_decodes_to_nothing() -> None:
+    assert decode(qr_email(tmp_path, pdf, pdf)) == fields(QRR)
+    assert decode(qr_email(tmp_path, pdf, qr_pdf(qr_bill(**SCOR)))) is None
     assert decode(SAMPLE_EML) is None
 
 
-PAYLOAD: str = qr_bill(**QRR).qr_data()
-
-
 def test_parses_a_payload_with_either_line_break() -> None:
-    assert parse_payload(PAYLOAD) == QRR_FIELDS
-    assert parse_payload(PAYLOAD.replace("\r\n", "\n")) == QRR_FIELDS
+    assert parse_payload(PAYLOAD) == fields(QRR)
+    assert parse_payload(PAYLOAD.replace("\r\n", "\n")) == fields(QRR)
 
 
 @pytest.mark.parametrize(
@@ -83,20 +61,16 @@ def test_parses_a_payload_with_either_line_break() -> None:
         PAYLOAD.replace("EPD", ""),
         PAYLOAD[:60],
     ],
-    ids=["empty", "web-link", "other-type", "other-version", "no-trailer", "cut-off"],
 )
 def test_ignores_what_is_not_a_swiss_payment_code(payload: str) -> None:
     assert parse_payload(payload) is None
 
 
 @pytest.mark.parametrize(
-    ("generated", "expected", "asked"),
-    [(QRR, QRR_FIELDS, DETAILS), (OPEN_AMOUNT, QRR_FIELDS, DETAILS | {"amount"})],
-    ids=["all-money-fields", "open-amount"],
+    ("generated", "asked"), [(QRR, DETAILS), (OPEN_AMOUNT, DETAILS | {"amount"})]
 )
 def test_qr_values_are_stored_and_the_model_fills_the_rest(
     generated: dict[str, str],
-    expected: QrBill,
     asked: set[str],
     tmp_path: Path,
     extractor: StubExtractor,
@@ -107,20 +81,19 @@ def test_qr_values_are_stored_and_the_model_fills_the_rest(
 
     assert repository.bills == [bill]
     assert extractor.asked == [asked]
-    from_model = SAMPLE_BILL.model_dump(include=asked)
-    assert bill.model_dump(exclude={"sources"}) == expected.model_dump() | from_model
-    assert bill.sources == {name: "llm" if name in asked else "qr" for name in bill.sources}
-    assert set(bill.sources) == set(type(SAMPLE_BILL).model_fields) | {"creditor"}
+    from_qr = fields(generated).model_dump(exclude_none=True)
+    assert bill.model_dump(exclude={"sources"}) == from_qr | SAMPLE_BILL.model_dump(include=asked)
+    assert bill.sources == dict.fromkeys(asked, "llm") | dict.fromkeys(from_qr, "qr")
 
 
 def test_without_a_qr_code_the_model_fills_every_field(
     extractor: StubExtractor, repository: MemoryRepository
 ) -> None:
     bill = process_email(SAMPLE_EML, extractor, repository)
-    assert extractor.asked == [set(type(SAMPLE_BILL).model_fields)]
+    assert extractor.asked == [LLM_FIELDS]
     assert bill == stored(SAMPLE_BILL)
     assert bill.creditor is None
-    assert bill.sources == dict.fromkeys(type(SAMPLE_BILL).model_fields, "llm")
+    assert bill.sources == dict.fromkeys(LLM_FIELDS, "llm")
 
 
 def test_bills_list_shows_which_fields_came_from_the_qr_code(
