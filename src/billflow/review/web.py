@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from billflow.extraction.schema import Bill, Source, StoredBill
+from billflow.logs import event
 from billflow.storage.db import BillRepository
 
 FIELDS = (*Bill.model_fields, "creditor")
@@ -106,12 +107,15 @@ def create_app(repository: BillRepository) -> FastAPI:
             raise HTTPException(422, f"Cannot read: {wrong}. Go back and correct it.") from None
         if not repository.approve(bill_id, bill):
             raise HTTPException(409, "This bill is not awaiting review")
+        changed = [name for name in FIELDS if bill.sources.get(name) == "human"]
+        event("bill.approved", bill_id=bill_id, changed=changed)
         return RedirectResponse("/", status_code=303)
 
     @app.post("/bills/{bill_id}/reject")
     def reject(bill_id: int) -> Response:
         if not repository.reject(bill_id):
             raise HTTPException(409, "This bill is not awaiting review")
+        event("bill.rejected", bill_id=bill_id)
         return RedirectResponse("/", status_code=303)
 
     return app

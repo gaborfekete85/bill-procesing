@@ -59,7 +59,9 @@ def _numbered(rows: list[dict[str, Any]]) -> dict[int, StoredBill]:
 
 
 class BillRepository(Protocol):
-    def save(self, bill: StoredBill) -> None: ...
+    def save(self, bill: StoredBill) -> int:
+        """The new bill's id."""
+        ...
 
     def list_bills(self) -> list[StoredBill]: ...
 
@@ -111,14 +113,17 @@ class PostgresBillRepository:
                 "SELECT sender, subject, label, language FROM messages ORDER BY id"
             ).fetchall()
 
-    def save(self, bill: StoredBill) -> None:
+    def save(self, bill: StoredBill) -> int:
         with psycopg.connect(self._url) as connection:
-            connection.execute(
+            cursor = connection.execute(
                 f"INSERT INTO bills ({COLUMNS}) VALUES (%(vendor)s, %(invoice_number)s, "
                 "%(issue_date)s, %(due_date)s, %(amount)s, %(currency)s, %(iban)s, "
-                "%(payment_reference)s, %(creditor)s, %(sources)s)",
+                "%(payment_reference)s, %(creditor)s, %(sources)s) RETURNING id",
                 bill.model_dump() | {"sources": Jsonb(bill.sources)},
             )
+            row = cursor.fetchone()
+            assert row is not None
+            return int(row[0])
 
     def list_bills(self) -> list[StoredBill]:
         with psycopg.connect(self._url) as connection:

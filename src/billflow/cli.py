@@ -9,7 +9,7 @@ from pathlib import Path
 import anthropic
 import uvicorn
 
-from billflow import __version__
+from billflow import __version__, logs
 from billflow.extraction.anthropic_adapter import (
     CLASSIFY_MODEL,
     CLASSIFY_PROMPT,
@@ -59,6 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    logs.configure(os.environ.get("LOG_LEVEL") or "INFO")
     if args.command == "process":
         result = process_email(args.file, open_extractor(), open_repository(), open_classifier())
         if isinstance(result, StoredBill):

@@ -45,6 +45,33 @@ graph TD;
 	save --> __end__;
 ```
 
+## Logs
+
+BillFlow writes one JSON object per line to stderr, so what a command prints for you stays on stdout. Every event has `timestamp`, `level`, `service` and `event`. IBANs are masked to their last four characters and email addresses are hashed before anything is written.
+
+```bash
+uv run --env-file .env billflow process tests/fixtures/sample_bill.eml 2>&1 >/dev/null |
+  jq 'select(.event == "extraction.completed")'
+```
+
+`LOG_LEVEL` sets the level (default `info`); `debug` adds the debug events. `message_id` is derived from the file's content, so one `.eml` file keeps its id across runs.
+
+| Event | Level | Meaning | Fields |
+|---|---|---|---|
+| `message.received` | info | An email was read | `node`, `message_id`, `sender` |
+| `message.classified` | info | The message was labelled and stored | `node`, `message_id`, `label`, `language` |
+| `qr.decoded` | info | The PDFs were searched for a Swiss QR code | `node`, `message_id`, `found` |
+| `extraction.requested` | debug | The model is about to be asked for fields | `node`, `message_id`, `fields` |
+| `extraction.completed` | info | All payment data of the bill was read | `node`, `message_id`, `iban`, `from_qr` |
+| `bill.saved` | info | The bill is in the review queue | `node`, `message_id`, `bill_id` |
+| `node.started` | debug | A pipeline step began | `node`, `message_id` |
+| `node.failed` | error | A pipeline step raised an error | `node`, `message_id`, `error` |
+| `bill.approved` | info | A person approved a bill | `bill_id`, `changed` |
+| `bill.rejected` | info | A person rejected a bill | `bill_id` |
+| `payables.exported` | info | Approved bills were written to a CSV file | `count`, `file` |
+
+`message_id` is `null` on the `load` step's `node.started` and `node.failed`, which come before the file is read.
+
 ## Run the checks
 
 Needs [uv](https://docs.astral.sh/uv/). From the repo root:
