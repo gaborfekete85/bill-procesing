@@ -31,21 +31,21 @@ class State(TypedDict, total=False):
 
 
 def step[Node: Callable[..., State]](node: Node) -> Node:
-    """Run the node in its own span, log that it started and which error type stopped it."""
+    """Log that the node started, and if it fails, which error type stopped it."""
 
     @wraps(node)
     def logged(state: State, *args: Any, **kwargs: Any) -> State:
         ids: dict[str, object] = {"node": node.__name__, "message_id": state.get("message_id")}
-        with span(f"node.{node.__name__}"):
-            event("node.started", logging.DEBUG, **ids)
-            try:
-                return node(state, *args, **kwargs)
-            except Exception as error:
-                # The type only: an error's text can quote the email it was reading.
-                event("node.failed", logging.ERROR, **ids, error=type(error).__name__)
-                raise
+        event("node.started", logging.DEBUG, **ids)
+        try:
+            return node(state, *args, **kwargs)
+        except Exception as error:
+            # The type only: an error's text can quote the email it was reading.
+            event("node.failed", logging.ERROR, **ids, error=type(error).__name__)
+            raise
 
-    return cast(Node, logged)  # the graph reads each node's own signature
+    traced = span(f"node.{node.__name__}")(logged)  # its log lines are inside the span
+    return cast(Node, traced)  # the graph reads each node's own signature
 
 
 @step

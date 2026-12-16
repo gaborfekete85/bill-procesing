@@ -74,11 +74,9 @@ uv run --env-file .env billflow process tests/fixtures/sample_bill.eml 2>&1 >/de
 
 ## Traces
 
-Each processed message is one OpenTelemetry trace: a `process.message` root, a `node.<name>` span for each step that ran, and a `chat <model>` span for each model call with its `gen_ai.*` provider, model, token counts and finish reason. Prompts, completions and error texts are never put on a span. Approving, rejecting and exporting get a span of their own.
+Each message is one trace: a `process.message` root, a `node.<name>` span per step and a `chat <model>` span per model call with `gen_ai.*` attributes, never the prompt or completion. Traces and redacted logs go over OTLP to the Collector at `OTEL_EXPORTER_OTLP_ENDPOINT` (default `http://localhost:4318`); while it is down commands still succeed, and that telemetry is lost silently.
 
-Traces and the redacted log lines go over OTLP to a Collector only, at `OTEL_EXPORTER_OTLP_ENDPOINT` (default `http://localhost:4318`). If it is down, commands still succeed, up to a few seconds later, and that telemetry is lost without a message.
-
-Open Grafana at http://localhost:3000, choose Explore, then Tempo, and search for the service `billflow`. A span's "Logs for this span" button shows its log lines in Loki.
+In Grafana (http://localhost:3000), open Explore, Tempo, search for service `billflow`, and use "Logs for this span" to jump to Loki.
 
 ## Run the checks
 

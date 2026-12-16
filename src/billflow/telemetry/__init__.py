@@ -1,8 +1,4 @@
-"""OpenTelemetry setup, spans and log export. Everything goes over OTLP to a Collector.
-
-The Collector's address is OTEL_EXPORTER_OTLP_ENDPOINT (default http://localhost:4318), and
-OTEL_SDK_DISABLED=true turns telemetry off.
-"""
+"""Spans and log export, over OTLP to a Collector. The SDK reads the OTEL_* variables."""
 
 import logging
 from collections.abc import Iterator
@@ -24,7 +20,7 @@ TIMEOUT = 2
 _tracers: TracerProvider | None = None
 _loggers: LoggerProvider | None = None
 
-# The exporters print tracebacks when the Collector is down, between our JSON lines.
+# The exporters' tracebacks for a Collector that is down would break up the JSON lines.
 _library_log = logging.getLogger("opentelemetry")
 _library_log.addHandler(logging.NullHandler())
 _library_log.propagate = False
@@ -43,10 +39,9 @@ def configure(span_exporter: SpanExporter | None = None) -> None:
 def shutdown() -> None:
     """Send what is still buffered."""
     global _tracers, _loggers
-    if _tracers:
-        _tracers.shutdown()
-    if _loggers:
-        _loggers.shutdown()
+    for provider in (_tracers, _loggers):
+        if provider:
+            provider.shutdown()
     _tracers = _loggers = None
 
 

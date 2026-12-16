@@ -60,18 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     logs.configure(os.environ.get("LOG_LEVEL") or "INFO")
-    if args.command is None:
-        parser.print_help()
-        return 0
-    telemetry.configure()
-    try:
-        _run(args)
-    finally:
-        telemetry.shutdown()  # sends the buffered spans and logs
-    return 0
-
-
-def _run(args: argparse.Namespace) -> None:
+    telemetry.configure()  # the SDK sends what is still buffered when the process exits
     if args.command == "process":
         result = process_email(args.file, open_extractor(), open_repository(), open_classifier())
         if isinstance(result, StoredBill):
@@ -99,6 +88,9 @@ def _run(args: argparse.Namespace) -> None:
             print(f"Exported {exported[1]} bill(s) to {exported[0]}")
         else:
             print("Nothing to export")
+    else:
+        parser.print_help()
+    return 0
 
 
 if __name__ == "__main__":

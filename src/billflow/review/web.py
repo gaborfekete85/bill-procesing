@@ -114,11 +114,11 @@ def create_app(repository: BillRepository) -> FastAPI:
         return RedirectResponse("/", status_code=303)
 
     @app.post("/bills/{bill_id}/reject")
+    @span("bill.reject")
     def reject(bill_id: int) -> Response:
-        with span("bill.reject"):
-            if not repository.reject(bill_id):
-                raise HTTPException(409, "This bill is not awaiting review")
-            event("bill.rejected", bill_id=bill_id)
+        if not repository.reject(bill_id):
+            raise HTTPException(409, "This bill is not awaiting review")
+        event("bill.rejected", bill_id=bill_id)
         return RedirectResponse("/", status_code=303)
 
     return app

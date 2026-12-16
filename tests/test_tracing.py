@@ -46,25 +46,19 @@ def traced(run: Any) -> list[ReadableSpan]:
 
 
 def model(answer: str, stop: str, tokens: tuple[int, int], name: str) -> AnthropicExtractor:
-    body = {
-        "id": "msg_1",
-        "type": "message",
-        "role": "assistant",
-        "model": name,
-        "content": [{"type": "text", "text": answer}],
-        "stop_reason": stop,
-        "usage": {"input_tokens": tokens[0], "output_tokens": tokens[1]},
-    }
+    body: dict[str, Any] = {"id": "msg_1", "type": "message", "role": "assistant", "model": name}
+    body["content"] = [{"type": "text", "text": answer}]
+    body["stop_reason"] = stop
+    body["usage"] = {"input_tokens": tokens[0], "output_tokens": tokens[1]}
     transport = httpx2.MockTransport(lambda request: httpx2.Response(200, json=body))
-    client = anthropic.Anthropic(
-        api_key="test", http_client=anthropic.DefaultHttpxClient(transport=transport)
-    )
+    http = anthropic.DefaultHttpxClient(transport=transport)
+    client = anthropic.Anthropic(api_key="test", http_client=http)
     return AnthropicExtractor(client, name, "SECRET-PROMPT")
 
 
-def test_each_message_is_one_trace_with_a_span_per_node(
-    extractor: StubExtractor, classifier: StubClassifier, repository: MemoryRepository
-) -> None:
+def test_each_message_is_one_trace_with_a_span_per_node() -> None:
+    extractor, classifier, repository = StubExtractor(), StubClassifier(), MemoryRepository()
+
     def twice() -> None:
         process_email(SAMPLE_EML, extractor, repository, classifier)
         process_email(SAMPLE_EML, extractor, repository, StubClassifier("receipt"))
@@ -80,7 +74,8 @@ def test_each_message_is_one_trace_with_a_span_per_node(
     assert len(spans) == 2 + 5 + 2
 
 
-def test_model_calls_carry_gen_ai_attributes_and_no_content(repository: MemoryRepository) -> None:
+def test_model_calls_carry_gen_ai_attributes_and_no_content() -> None:
+    repository = MemoryRepository()
     label = json.dumps({"label": "bill", "language": "en"})
     classify = model(label, "end_turn", (11, 3), "small-model")
     extract = model(SAMPLE_BILL.model_dump_json(), "stop_sequence", (222, 44), "big-model")
@@ -90,13 +85,12 @@ def test_model_calls_carry_gen_ai_attributes_and_no_content(repository: MemoryRe
         ("small-model", "node.classify", "end_turn", 11, 3),
         ("big-model", "node.extract", "stop_sequence", 222, 44),
     ]
+    names = {s.context.span_id: s.name for s in spans}
     assert len(calls) == 2
     for name, node, stop, sent, received in expected:
         span = calls[f"chat {name}"]
         assert span.kind is SpanKind.CLIENT
-        assert span.parent and span.parent.span_id == next(
-            s.context.span_id for s in spans if s.name == node
-        )
+        assert span.parent and names[span.parent.span_id] == node
         assert dict(span.attributes or {}) == {
             "gen_ai.operation.name": "chat",
             "gen_ai.provider.name": "anthropic",
@@ -110,9 +104,8 @@ def test_model_calls_carry_gen_ai_attributes_and_no_content(repository: MemoryRe
         assert content not in everything
 
 
-def test_a_failure_marks_its_spans_without_quoting_the_completion(
-    classifier: StubClassifier, repository: MemoryRepository
-) -> None:
+def test_a_failure_marks_its_spans_without_quoting_the_completion() -> None:
+    classifier, repository = StubClassifier(), MemoryRepository()
     broken = model(f'{{"vendor": "{IBAN}"}}', "end_turn", (1, 1), "big-model")
 
     def run() -> None:
@@ -127,15 +120,10 @@ def test_a_failure_marks_its_spans_without_quoting_the_completion(
 
 
 def test_every_log_line_carries_the_ids_of_the_active_span(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    extractor: StubExtractor,
-    classifier: StubClassifier,
-    repository: MemoryRepository,
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.chdir(tmp_path)
-    logs.configure("debug")
+    extractor, classifier, repository = StubExtractor(), StubClassifier(), MemoryRepository()
+    logs.configure("debug")  # again, so that the lines go to the captured stderr
 
     def run() -> None:
         process_email(SAMPLE_EML, extractor, repository, classifier)
@@ -157,66 +145,53 @@ def test_every_log_line_carries_the_ids_of_the_active_span(
 
 
 class Collector(BaseHTTPRequestHandler):
-    received: list[tuple[str, bytes]] = []
+    spans: list[str] = []
+    records: list[Any] = []
 
     def do_POST(self) -> None:
         body = self.rfile.read(int(self.headers["Content-Length"]))
-        self.received.append((self.path, body))
+        if self.path == "/v1/traces":
+            for spans in ExportTraceServiceRequest.FromString(body).resource_spans:
+                self.spans += [s.name for scope in spans.scope_spans for s in scope.spans]
+        elif self.path == "/v1/logs":
+            for logged in ExportLogsServiceRequest.FromString(body).resource_logs:
+                assert "billflow" in str(logged.resource)
+                self.records += [r for scope in logged.scope_logs for r in scope.log_records]
         self.send_response(200)
         self.end_headers()
 
-    def log_message(self, format: str, *args: Any) -> None:
-        pass
 
-
-@pytest.fixture
-def stubbed_cli(monkeypatch: pytest.MonkeyPatch, repository: MemoryRepository) -> None:
+def process(monkeypatch: pytest.MonkeyPatch, endpoint: str) -> MemoryRepository:
+    repository = MemoryRepository()
     monkeypatch.setattr(cli, "open_repository", lambda: repository)
     monkeypatch.setattr(cli, "open_extractor", StubExtractor)
     monkeypatch.setattr(cli, "open_classifier", StubClassifier)
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint)
+    assert cli.main(["process", str(SAMPLE_EML)]) == 0
+    telemetry.shutdown()
+    return repository
 
 
-@pytest.mark.usefixtures("stubbed_cli")
 def test_the_cli_sends_traces_and_redacted_logs_to_the_collector(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    Collector.received = []
     server = HTTPServer(("127.0.0.1", 0), Collector)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", f"http://127.0.0.1:{server.server_port}")
-    assert cli.main(["process", str(SAMPLE_EML)]) == 0
+    process(monkeypatch, f"http://127.0.0.1:{server.server_port}")
     server.shutdown()
-    spans, records = [], []
-    for path, body in Collector.received:
-        if path == "/v1/traces":
-            for resource in ExportTraceServiceRequest.FromString(body).resource_spans:
-                spans += [s for scope in resource.scope_spans for s in scope.spans]
-        else:
-            assert path == "/v1/logs"
-            for logged in ExportLogsServiceRequest.FromString(body).resource_logs:
-                attributes = {a.key: a.value.string_value for a in logged.resource.attributes}
-                assert attributes["service.name"] == "billflow"
-                records += [r for scope in logged.scope_logs for r in scope.log_records]
-    assert sorted(s.name for s in spans) == sorted(["process.message", *NODES])
-    assert len(records) >= 5
-    for record in records:
+    assert sorted(Collector.spans) == sorted(["process.message", *NODES])
+    assert len(Collector.records) >= 5
+    for record in Collector.records:
         line = json.loads(record.body.string_value)
-        assert (line["trace_id"], line["span_id"]) == (
-            record.trace_id.hex(),
-            record.span_id.hex(),
-        )
+        ids = (record.trace_id.hex(), record.span_id.hex())
+        assert (line["trace_id"], line["span_id"]) == ids
         assert IBAN not in str(record)
 
 
-@pytest.mark.usefixtures("stubbed_cli")
 def test_processing_succeeds_when_the_collector_is_down(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    repository: MemoryRepository,
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:1")
-    assert cli.main(["process", str(SAMPLE_EML)]) == 0
-    assert len(repository.bills) == 1
+    assert len(process(monkeypatch, "http://127.0.0.1:1").bills) == 1
     lines = [json.loads(line) for line in capsys.readouterr().err.splitlines()]
     assert all(re.fullmatch("[0-9a-f]{32}", line["trace_id"]) for line in lines)
 

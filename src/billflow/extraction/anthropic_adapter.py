@@ -45,10 +45,9 @@ class AnthropicExtractor:
             )
             call.set_attribute(semconv.INPUT_TOKENS, response.usage.input_tokens)
             call.set_attribute(semconv.OUTPUT_TOKENS, response.usage.output_tokens)
-            if response.stop_reason:
-                call.set_attribute(semconv.FINISH_REASONS, [response.stop_reason])
-            if response.parsed_output is None:
-                raise RuntimeError(
-                    f"no structured output from the model (stop: {response.stop_reason})"
-                )
-            return response.parsed_output
+            call.set_attribute(semconv.FINISH_REASONS, [str(response.stop_reason)])
+        if response.parsed_output is None:
+            raise RuntimeError(
+                f"no structured output from the model (stop: {response.stop_reason})"
+            )
+        return response.parsed_output

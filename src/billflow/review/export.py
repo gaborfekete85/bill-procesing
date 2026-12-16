@@ -22,6 +22,7 @@ def _cell(value: object) -> str:
     return text
 
 
+@span("payables.export")
 def export_payables(repository: BillRepository, directory: Path) -> tuple[Path, int] | None:
     """The new file and how many bills it holds, or None when there was nothing to export."""
     path = directory / f"payables-{datetime.now():%Y%m%d-%H%M%S-%f}.csv"
@@ -34,8 +35,7 @@ def export_payables(repository: BillRepository, directory: Path) -> tuple[Path, 
             rows.writerow(COLUMNS)
             rows.writerows([_cell(getattr(bill, name)) for name in COLUMNS] for bill in bills)
 
-    with span("payables.export"):
-        count = repository.export(write)
-        if count:
-            event("payables.exported", count=count, file=path.name)
+    count = repository.export(write)
+    if count:
+        event("payables.exported", count=count, file=path.name)
     return (path, count) if count else None
