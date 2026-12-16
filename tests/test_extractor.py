@@ -9,6 +9,7 @@ import httpx2
 from conftest import SAMPLE_BILL
 
 from billflow.extraction.anthropic_adapter import AnthropicExtractor
+from billflow.extraction.schema import Bill
 
 
 def test_model_output_parses_into_a_typed_bill() -> None:
@@ -31,7 +32,8 @@ def test_model_output_parses_into_a_typed_bill() -> None:
         )
 
     http = anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(reply))
-    bill = AnthropicExtractor(anthropic.Anthropic(api_key="test", http_client=http)).extract("text")
+    client = anthropic.Anthropic(api_key="test", http_client=http)
+    bill = AnthropicExtractor(client).extract("text", Bill)
 
     assert bill == SAMPLE_BILL
     assert isinstance(bill.issue_date, date) and isinstance(bill.due_date, date)
