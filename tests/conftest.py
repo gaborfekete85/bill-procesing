@@ -107,3 +107,9 @@ def classifier() -> StubClassifier:
 @pytest.fixture
 def repository() -> MemoryRepository:
     return MemoryRepository()
+
+
+@pytest.fixture(autouse=True)
+def no_telemetry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never send to a Collector that happens to run here; tracing tests turn this off."""
+    monkeypatch.setenv("OTEL_SDK_DISABLED", "true")
