@@ -11,6 +11,7 @@ import pytest
 from conftest import SAMPLE_BILL, SAMPLE_EML, MemoryRepository, StubClassifier, StubExtractor
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
+from qr_bills import QRR, qr_bill, qr_email, qr_pdf
 
 from billflow import cli
 from billflow.review.web import create_app
@@ -82,6 +83,9 @@ def test_iban_and_email_address_never_reach_the_logs(
         ("CH93 0076 2011 6238 5295 7", "****2957"),
         ("ch9300762011623852957", "****2957"),
         ("CH93-0076-2011-6238-5295-7", "****2957"),
+        ("CH93  0076  2011  6238  5295  7", "****2957"),
+        ("CH93\u00a00076\u00a02011\u00a06238\u00a05295\u00a07", "****2957"),
+        ("CH93\n0076 2011 6238 5295 7", "****2957"),
         (f"IBAN:{IBAN}.", "IBAN:****2957."),
         ("Billing@Example.com", HASHED),
         (f"Muster <{ADDRESS}>.", f"Muster <{HASHED}>."),
@@ -165,6 +169,25 @@ def test_review_and_export_log_events_with_the_bill_id(
     )
     assert (rejected["event"], rejected["bill_id"]) == ("bill.rejected", 2)
     assert (exported["event"], exported["count"]) == ("payables.exported", 1)
+
+
+def test_events_tell_what_the_qr_code_provided(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("LOG_LEVEL", "debug")
+    path = qr_email(tmp_path, qr_pdf(qr_bill(**QRR)))
+    assert cli.main(["process", str(path)]) == 0
+    events = {e["event"]: e for e in logged(capsys)}
+    from_qr = ["iban", "creditor", "amount", "currency", "payment_reference"]
+    assert events["qr.decoded"]["found"] is True
+    assert events["extraction.completed"]["from_qr"] == from_qr
+    assert events["extraction.requested"]["fields"] == [
+        "vendor",
+        "invoice_number",
+        "issue_date",
+        "due_date",
+    ]
+    assert events["message.received"]["message_id"] != process(capsys)[0]["message_id"]
 
 
 def test_readme_lists_every_event_name() -> None:
