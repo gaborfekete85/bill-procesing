@@ -61,8 +61,9 @@ class MemoryRepository:
     def list_messages(self) -> list[Any]:
         return self.messages
 
-    def save(self, bill: StoredBill) -> None:
+    def save(self, bill: StoredBill) -> int:
         self.bills.append(bill)
+        return len(self.bills)
 
     def list_bills(self) -> list[StoredBill]:
         return self.bills
