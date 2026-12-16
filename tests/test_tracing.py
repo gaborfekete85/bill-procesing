@@ -21,6 +21,7 @@ from opentelemetry.trace import SpanKind
 
 from billflow import cli, logs, telemetry
 from billflow.extraction.anthropic_adapter import AnthropicExtractor
+from billflow.review.export import export_payables
 from billflow.review.web import create_app
 from billflow.workflow.graph import process_email
 
@@ -143,7 +144,7 @@ def test_every_log_line_carries_the_ids_of_the_active_span(
         form = {name: str(value) for name, value in SAMPLE_BILL.model_dump().items()}
         web.post("/bills/1/approve", data=form)
         web.post("/bills/2/reject")
-        assert cli.export_payables(repository, tmp_path)
+        assert export_payables(repository, tmp_path)
 
     spans = {f"{s.context.span_id:016x}": s for s in traced(run)}
     lines = [json.loads(line) for line in capsys.readouterr().err.splitlines()]

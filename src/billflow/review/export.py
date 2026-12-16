@@ -7,6 +7,7 @@ from pathlib import Path
 from billflow.extraction.schema import Bill, StoredBill
 from billflow.logs import event
 from billflow.storage.db import BillRepository
+from billflow.telemetry import span
 
 COLUMNS = (*Bill.model_fields, "creditor")
 
@@ -33,7 +34,8 @@ def export_payables(repository: BillRepository, directory: Path) -> tuple[Path, 
             rows.writerow(COLUMNS)
             rows.writerows([_cell(getattr(bill, name)) for name in COLUMNS] for bill in bills)
 
-    count = repository.export(write)
-    if count:
-        event("payables.exported", count=count, file=path.name)
+    with span("payables.export"):
+        count = repository.export(write)
+        if count:
+            event("payables.exported", count=count, file=path.name)
     return (path, count) if count else None

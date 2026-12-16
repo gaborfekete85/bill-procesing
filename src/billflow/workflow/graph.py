@@ -9,6 +9,7 @@ from langgraph.graph.state import CompiledStateGraph
 from billflow.extraction.extractor import Extractor
 from billflow.extraction.schema import Message, StoredBill
 from billflow.storage.db import BillRepository
+from billflow.telemetry import span
 from billflow.workflow import nodes
 
 
@@ -36,6 +37,8 @@ def process_email(
     path: Path, extractor: Extractor, repository: BillRepository, classifier: Extractor
 ) -> StoredBill | Message:
     """The stored bill, or the closed message when it did not ask for payment."""
-    state = build_graph(extractor, repository, classifier).invoke({"path": path})
+    graph = build_graph(extractor, repository, classifier)
+    with span("process.message"):  # the root of this message's trace
+        state = graph.invoke({"path": path})
     result: StoredBill | Message = state.get("bill") or state["message"]
     return result

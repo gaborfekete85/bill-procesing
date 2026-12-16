@@ -16,6 +16,7 @@ from billflow.extraction.extractor import Extractor
 from billflow.extraction.schema import Bill, Classification, Message, Source, StoredBill
 from billflow.logs import event
 from billflow.storage.db import BillRepository
+from billflow.telemetry import span
 
 
 class State(TypedDict, total=False):
@@ -30,18 +31,19 @@ class State(TypedDict, total=False):
 
 
 def step[Node: Callable[..., State]](node: Node) -> Node:
-    """Log that the node started, and if it fails, which error type stopped it."""
+    """Run the node in its own span, log that it started and which error type stopped it."""
 
     @wraps(node)
     def logged(state: State, *args: Any, **kwargs: Any) -> State:
         ids: dict[str, object] = {"node": node.__name__, "message_id": state.get("message_id")}
-        event("node.started", logging.DEBUG, **ids)
-        try:
-            return node(state, *args, **kwargs)
-        except Exception as error:
-            # The type only: an error's text can quote the email it was reading.
-            event("node.failed", logging.ERROR, **ids, error=type(error).__name__)
-            raise
+        with span(f"node.{node.__name__}"):
+            event("node.started", logging.DEBUG, **ids)
+            try:
+                return node(state, *args, **kwargs)
+            except Exception as error:
+                # The type only: an error's text can quote the email it was reading.
+                event("node.failed", logging.ERROR, **ids, error=type(error).__name__)
+                raise
 
     return cast(Node, logged)  # the graph reads each node's own signature
 

@@ -9,7 +9,7 @@ from pathlib import Path
 import anthropic
 import uvicorn
 
-from billflow import __version__, logs
+from billflow import __version__, logs, telemetry
 from billflow.extraction.anthropic_adapter import (
     CLASSIFY_MODEL,
     CLASSIFY_PROMPT,
@@ -60,6 +60,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     logs.configure(os.environ.get("LOG_LEVEL") or "INFO")
+    if args.command is None:
+        parser.print_help()
+        return 0
+    telemetry.configure()
+    try:
+        _run(args)
+    finally:
+        telemetry.shutdown()  # sends the buffered spans and logs
+    return 0
+
+
+def _run(args: argparse.Namespace) -> None:
     if args.command == "process":
         result = process_email(args.file, open_extractor(), open_repository(), open_classifier())
         if isinstance(result, StoredBill):
@@ -87,9 +99,6 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Exported {exported[1]} bill(s) to {exported[0]}")
         else:
             print("Nothing to export")
-    else:
-        parser.print_help()
-    return 0
 
 
 if __name__ == "__main__":

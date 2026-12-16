@@ -6,6 +6,8 @@ import logging
 import re
 from datetime import UTC, datetime
 
+from billflow import telemetry
+
 _logger = logging.getLogger("billflow")
 
 _SENSITIVE = re.compile(
@@ -39,16 +41,24 @@ class JsonFormatter(logging.Formatter):
                 "level": record.levelname.lower(),
                 "service": "billflow",
                 "event": record.getMessage(),
+                **telemetry.trace_ids(),
             }
             | {name: _redacted(value) for name, value in fields.items()}
         )
 
 
+class CollectorHandler(logging.Handler):
+    """Send the same redacted line to the Collector."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        telemetry.send_log(self.format(record), record.levelname)
+
+
 def configure(level: str) -> None:
     """Only BillFlow's own logger: libraries at debug level would log whole requests."""
-    handler = logging.StreamHandler()
-    handler.setFormatter(JsonFormatter())
-    _logger.handlers = [handler]
+    _logger.handlers = [logging.StreamHandler(), CollectorHandler()]
+    for handler in _logger.handlers:
+        handler.setFormatter(JsonFormatter())
     _logger.setLevel(level.upper())
     _logger.propagate = False
 

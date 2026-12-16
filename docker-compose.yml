@@ -15,5 +15,12 @@ services:
       test: ["CMD", "pg_isready", "-U", "billflow"]
       interval: 2s
 
+  # OpenTelemetry Collector with Grafana, Tempo and Loki in one container.
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.43.0
+    ports:
+      - "127.0.0.1:3000:3000" # Grafana
+      - "127.0.0.1:4318:4318" # OTLP over HTTP
+
 volumes:
   pgdata:

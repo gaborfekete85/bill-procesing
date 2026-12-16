@@ -11,7 +11,7 @@ Needs [uv](https://docs.astral.sh/uv/), Docker and an Anthropic API key. From th
 ```bash
 uv sync
 cp .env.example .env        # then set LLM_API_KEY
-docker compose up -d        # Postgres on localhost:5432
+docker compose up -d        # Postgres on localhost:5432, Grafana on localhost:3000
 uv run --env-file .env billflow process tests/fixtures/sample_bill.eml
 uv run --env-file .env billflow bills list
 uv run --env-file .env billflow messages list
@@ -47,7 +47,7 @@ graph TD;
 
 ## Logs
 
-BillFlow writes one JSON object per line to stderr, so what a command prints for you stays on stdout. Every event has `timestamp`, `level`, `service` and `event`. IBANs are masked to their last four characters and email addresses are hashed before anything is written.
+BillFlow writes one JSON object per line to stderr, so what a command prints for you stays on stdout. Every event has `timestamp`, `level`, `service`, `event`, `trace_id` and `span_id`. IBANs are masked to their last four characters and email addresses are hashed before anything is written.
 
 ```bash
 uv run --env-file .env billflow process tests/fixtures/sample_bill.eml 2>&1 >/dev/null |
@@ -71,6 +71,14 @@ uv run --env-file .env billflow process tests/fixtures/sample_bill.eml 2>&1 >/de
 | `payables.exported` | info | Approved bills were written to a CSV file | `count`, `file` |
 
 `message_id` is `null` on the `load` step's `node.started` and `node.failed`, which come before the file is read.
+
+## Traces
+
+Each processed message is one OpenTelemetry trace: a `process.message` root, a `node.<name>` span for each step that ran, and a `chat <model>` span for each model call with its `gen_ai.*` provider, model, token counts and finish reason. Prompts, completions and error texts are never put on a span. Approving, rejecting and exporting get a span of their own.
+
+Traces and the redacted log lines go over OTLP to a Collector only, at `OTEL_EXPORTER_OTLP_ENDPOINT` (default `http://localhost:4318`). If it is down, commands still succeed, up to a few seconds later, and that telemetry is lost without a message.
+
+Open Grafana at http://localhost:3000, choose Explore, then Tempo, and search for the service `billflow`. A span's "Logs for this span" button shows its log lines in Loki.
 
 ## Run the checks
 
