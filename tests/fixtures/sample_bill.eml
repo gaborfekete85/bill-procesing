@@ -1,0 +1,41 @@
+From: billing@example.com
+To: you@example.com
+Subject: Your December electricity bill
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============3768997880351005766=="
+
+--===============3768997880351005766==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Hello,
+
+please find your December bill attached.
+
+Muster Energie AG
+
+--===============3768997880351005766==
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="invoice.pdf"
+MIME-Version: 1.0
+
+JVBERi0xLjcKJcK1wrYKJSBXcml0dGVuIGJ5IE11UERGIDEuMjguNgoKMSAwIG9iago8PC9UeXBl
+L0NhdGFsb2cvUGFnZXMgMiAwIFIvSW5mbzw8L1Byb2R1Y2VyKE11UERGIDEuMjguNik+Pj4+CmVu
+ZG9iagoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0NvdW50IDEvS2lkc1s0IDAgUl0+PgplbmRvYmoK
+CjMgMCBvYmoKPDwvRm9udDw8L2hlbHYgNSAwIFI+Pj4+CmVuZG9iagoKNCAwIG9iago8PC9UeXBl
+L1BhZ2UvTWVkaWFCb3hbMCAwIDU5NSA4NDJdL1JvdGF0ZSAwL1Jlc291cmNlcyAzIDAgUi9QYXJl
+bnQgMiAwIFIvQ29udGVudHNbNiAwIFJdPj4KZW5kb2JqCgo1IDAgb2JqCjw8L1R5cGUvRm9udC9T
+dWJ0eXBlL1R5cGUxL0Jhc2VGb250L0hlbHZldGljYS9FbmNvZGluZy9XaW5BbnNpRW5jb2Rpbmc+
+PgplbmRvYmoKCjYgMCBvYmoKPDwvTGVuZ3RoIDI0OC9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJl
+YW0KeNqNkL1KBTEQRvs8RWpBzfxvQCxEGzshnVgIN4uFFjY+v9/kXvHaSQj7ZcmZOZnyWe5Godqw
+qAbXiFbHR7l+m+9flaiOvT7f6CEsJNQtmJuaz0we3t1wJo3bl/FYWr0kuyLSOu4LqO4z3HfckryH
+k/nBOVl5Bdd1mvNBWBp2poalwqvauMjOHX0FXPLqlA7JnjEkvEg6o/QfhPwhCGY7qBmaXPLLUXRT
+B02yifIEZed2ynj9/LkpXYTbekWIn3qSEJIji2xIhtQFdhK/lazBtMPhZIDpmvuack5bjjbG6mmy
+qgiqND72Mrjlt+GvrqoPozyVbyvcaSAKZW5kc3RyZWFtCmVuZG9iagoKeHJlZgowIDcKMDAwMDAw
+MDAwMCA2NTUzNSBmIAowMDAwMDAwMDQyIDAwMDAwIG4gCjAwMDAwMDAxMjAgMDAwMDAgbiAKMDAw
+MDAwMDE3MiAwMDAwMCBuIAowMDAwMDAwMjEzIDAwMDAwIG4gCjAwMDAwMDAzMjAgMDAwMDAgbiAK
+MDAwMDAwMDQwOSAwMDAwMCBuIAoKdHJhaWxlcgo8PC9TaXplIDcvUm9vdCAxIDAgUj4+CnN0YXJ0
+eHJlZgo3MjYKJSVFT0YK
+
+--===============3768997880351005766==--
