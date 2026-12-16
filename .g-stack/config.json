@@ -1,0 +1,16 @@
+{
+  "verify_commands": [
+    "uv run ruff check .",
+    "uv run ruff format --check .",
+    "uv run mypy",
+    "uv run pytest"
+  ],
+  "base_branch": "main",
+  "merge_policy": {
+    "default": "human",
+    "auto_max_lines": 400,
+    "always_human": {
+      "labels": ["money", "auth", "schema"]
+    }
+  }
+}
